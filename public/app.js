@@ -21,8 +21,7 @@ const IK={parcours:'Parcours et profil',distance:'Distance et dénivelé',horair
 const px=r=>S.pax.filter(p=>p.ride===r.id),rds=id=>S.rides.filter(r=>r.event===id),pl=(n,w)=>`${n} ${w}${n>1?'s':''}`;
 const free=id=>rds(id).reduce((a,x)=>a+x.seats-px(x).length,0),lib=f=>`${f} place${f>1?'s':''} libre${f>1?'s':''}`;
 const sec=(k,t,r,h)=>`<details data-sec="${k}"${OP.has(k)?' open':''}><summary>${t}<span class="s">${r}</span></summary>${h}</details>`;
-const HUE=['#8b1538','#0a7391','#1d7a4f','#c2410c','#4457c7','#7a3db8','#0b2a63'];
-const ini=n=>`<i class="i" style="background:${HUE[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%7]}">${esc(n.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase())}</i>`,kn=e=>e.t==='p'?(e.o||TY.p).split(',')[0]:TY[e.t];
+const ini=n=>`<i class="i">${esc(n.split(' ').map(x=>x[0]).join('').slice(0,2).toUpperCase())}</i>`,kn=e=>e.t==='p'?(e.o||TY.p).split(',')[0]:TY[e.t];
 const names=l=>{const n=l.map(x=>esc(x.n));return n.length>3?`${n.slice(0,2).join(', ')} et ${n.length-2} autres`:n.join(', ')};
 const infos=e=>{const l=S.infos.filter(x=>x.event===e.id);return `<h3>Infos des membres</h3>${l.map(x=>`<div class="bx"><b>${IK[x.k]}</b>${x.x?`<div>${esc(x.x)}</div>`:''}${x.img?`<a href="${IMG(x.id)}" target="_blank" rel="noopener"><img src="${IMG(x.id)}" alt="Image ajoutée : ${IK[x.k]}" loading="lazy"></a>`:''}${x.u?`<a class="lk" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">Ouvrir le lien</a>`:''}<div class="s">Par ${esc(nm(x.user)||'un ancien membre')}${x.user===S.me.id||boss()?` <button class="mini" data-di="${x.id}" data-e="${esc(e.id)}">Supprimer</button>`:''}</div></div>`).join('')||'<p class="s">Rien pour l’instant.</p>'}<button class="btn" data-ai="${esc(e.id)}">Ajouter une info ou une photo</button>`};
 const cars=e=>{const l=rds(e.id),sk=S.seeks.filter(x=>x.event===e.id),me=S.me.id,drv=l.find(r=>r.user===me),pas=l.find(r=>px(r).some(p=>p.user===me)),sek=sk.some(x=>x.user===me);
