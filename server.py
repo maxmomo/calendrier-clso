@@ -280,9 +280,14 @@ def a_route(b, u, h):
         if type(i) is not int or not one('SELECT 1 FROM routes WHERE id=? AND event=?', i, e['id']): raise Err(404, 'Ce parcours n’existe plus.')
         db.execute('UPDATE routes SET name=?,km=?,dp=?,hour=?,u=? WHERE id=?', (name, km, dp, hour, link, i))
     else:
-        if one('SELECT COUNT(*) c FROM routes WHERE event=?', e['id'])['c'] >= 15: raise Err(400, 'Il y a déjà 15 parcours.')
+        n = one('SELECT COUNT(*) c FROM routes WHERE event=?', e['id'])['c']
+        if n >= 15: raise Err(400, 'Il y a déjà 15 parcours.')
+        if not n:  # la distance déjà connue devient la première de la liste
+            f = one('SELECT km FROM facts WHERE event=?', e['id']); d = (f and f['km']) or (', '.join((e['o'] or '').split(', ')[1:]) if e['t'] == 'p' else '')
+            if d and d != 'Non précisé' and d != km: db.execute('INSERT INTO routes(event,name,km) VALUES(?,?,?)', (e['id'], '', d))
+            db.execute("UPDATE facts SET km='' WHERE event=?", (e['id'],))
         db.execute('INSERT INTO routes(event,name,km,dp,hour,u,user) VALUES(?,?,?,?,?,?,?)', (e['id'], name, km, dp, hour, link, u['id']))
-        for p in coming(e['id'], u['id']): alert(p, f"Nouveau parcours pour {e['n']} : {name or km}", e['id'])
+        for p in coming(e['id'], u['id']): alert(p, f"Nouveau parcours pour {e['n']} : {' · '.join(x for x in (name, km) if x)}", e['id'])
     return state(u)
 
 
@@ -390,7 +395,12 @@ def a_event(b, u, h):
         for p in coming(i, u['id']): alert(p, f"Nouvelle date pour {v[3]} : le {fr(d)}", i, True)
     if old and v[4] != (old['l'] or ''): db.execute('UPDATE events SET p=NULL WHERE id=?', (i,))
     if i: db.execute('UPDATE events SET t=?,d=?,f=?,n=?,l=?,z=?,o=?,i=?,u=? WHERE id=?', v + [i])
-    else: db.execute('INSERT INTO events(id,t,d,f,n,l,z,o,i,u) VALUES(?,?,?,?,?,?,?,?,?,?)', ['e' + secrets.token_hex(6)] + v)
+    else:
+        i = 'e' + secrets.token_hex(6)
+        db.execute('INSERT INTO events(id,t,d,f,n,l,z,o,i,u) VALUES(?,?,?,?,?,?,?,?,?,?)', [i] + v)
+        kms = b.get('kms') if isinstance(b.get('kms'), list) else []
+        for k in kms[:15]:
+            if isinstance(k, str) and k.strip(): db.execute('INSERT INTO routes(event,name,km,user) VALUES(?,?,?,?)', (i, '', ' '.join(k.split())[:24], u['id']))
     return state(u)
 
 
