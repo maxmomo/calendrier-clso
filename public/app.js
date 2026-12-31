@@ -66,7 +66,7 @@ function draw(){
  $('tabs').innerHTML=[['cal','Calendrier'],['moi','Mes courses'],['mem','Équipes'],...(boss()?[['adm','Admin']]:[])].map(([k,l])=>`<button data-v="${k}" aria-pressed="${V===k}">${ic(k)}${l}</button>`).join('');
  $('mf').setAttribute('aria-expanded',!$('more').hidden);$('chips').innerHTML=[['','Tout'],['v','Vélo'],['p','À pied'],['s','Club']].map(([k,l])=>`<button data-ft="${k}" aria-pressed="${FT===k}">${l}</button>`).join('');
  if(V==='mem'){const tg=`<h1 class="pt">Équipes</h1><div class="ch">${[['c','Par course'],['m','Par membre']].map(([k,l])=>`<button data-tm="${k}" aria-pressed="${TM===k}">${l}</button>`).join('')}</div>`;if(TM==='c'){$('out').innerHTML=tg+teams();return}$('out').innerHTML=tg+S.members.map(m=>{const l=S.events.filter(e=>dt(e.f||e.d)>=today()).map(e=>[e,(BY[e.id]||[]).find(a=>a.user===m.id)]).filter(x=>x[1]);return sec('m'+m.id,`<span class="nmx">${ini(m.first+' '+m.last)}${esc(m.first+' '+m.last)}</span>`,l.length?pl(l.length,'course'):'',l.map(([e,a])=>`<button class="li" data-o="${esc(e.id)}"><span>${dt(e.d).getDate()} ${MC[dt(e.d).getMonth()].toLowerCase()}</span>${esc(e.n)}${a.s==='oui'?'':' (peut-être)'}</button>`).join('')||'<p class="s">Rien de prévu pour l’instant.</p>')}).join('');return}
- if(V==='adm'){$('out').innerHTML=`<h1 class="pt">Admin</h1><h2>Message WhatsApp</h2><p>Résumé des courses à venir, avec qui est inscrit ou non.</p><div class="ft">${[1,2,3].map(n=>`<button class="btn p" data-wk="${n}">${pl(n,'semaine')}</button>`).join('')}</div>
+ if(V==='adm'){$('out').innerHTML=`<h1 class="pt">Admin</h1><h2>Message WhatsApp</h2><p>Résumé des courses à venir, avec les inscrits.</p><div class="ft">${[1,2,3].map(n=>`<button class="btn p" data-wk="${n}">${pl(n,'semaine')}</button>`).join('')}</div>
  <h2>Code club</h2><p>À donner aux membres pour qu’ils créent leur compte.</p><div class="cc"><b>${esc(S.club)}</b><button class="btn" data-k="club">Changer</button></div>
  <h2>Admins</h2>${S.members.filter(p=>p.role==='bureau').map(p=>`<div class="pp">${ini(p.first+' '+p.last)}<b>${esc(p.first+' '+p.last)}</b>${p.id===S.me.id?'<span class="s">toi</span>':`<button class="mini" data-u="${p.id}" data-do="membre">Retirer</button>`}</div>`).join('')}<div class="ft"><button class="btn p" data-k="adda">Ajouter un admin</button></div>
  <h2>Événements</h2><div class="ft"><button class="btn p" data-k="new">Ajouter un événement</button></div>
@@ -86,13 +86,16 @@ function draw(){
 let PD=0;
 const soon=L=>{const m=today();m.setDate(m.getDate()+7*PD);return L.filter(e=>dt(e.d)<=m)};
 const digest=()=>{const M=soon(list()),a=today(),b=today();b.setDate(b.getDate()+7*PD);const j=d=>`${d.getDate()===1?'1er':d.getDate()} ${MS[d.getMonth()]}`,big=M.length>12,cap=x=>x[0].toUpperCase()+x.slice(1);
- const it=M.map(e=>{const a=who(e).filter(x=>x.s==='oui'),w=a.map(x=>x.n),pe=who(e).filter(x=>x.s!=='oui').map(x=>x.n),of=e.t==='s'?[]:a.filter(x=>!x.g).map(x=>x.n),c=cts(e).join(', ')||rsum(e.id)||fct(e).km||dst(e),day=cap(dt(e.d).toLocaleDateString('fr-FR',{weekday:big?'short':'long',day:'numeric',month:big?'short':'long'})),t=twn(e);
-  return big?`*${day}* : ${e.n}${t?`, ${t}`:''}${w.length?` (${w.join(', ')})`:''}`:`*${day} : ${e.n}*\n${[kn(e),t,c].filter(Boolean).join(' · ')}${w.length?`\nInscrits : ${w.join(', ')}`:'\nAucun inscrit'}${pe.length?`\nPeut-être : ${pe.join(', ')}`:''}${of.length?`\nInscription officielle à faire : ${of.join(', ')}`:''}${/engagement|inscription/i.test(e.i||'')?`\n${e.i}`:''}`});
- /* récap : membres inscrits à au moins une course de la période, et les autres */
- const ids=new Set(M.flatMap(e=>who(e).filter(x=>x.s==='oui').map(x=>x.id))),ab=l=>l.map(m=>nm(m.id)).join(', '),yes=S.members.filter(m=>ids.has(m.id)),no=S.members.filter(m=>!ids.has(m.id)),rec=`\n\n*Récap*${yes.length?`\nInscrits (${yes.length}) : ${ab(yes)}`:''}${no.length?`\nPas encore inscrits (${no.length}) : ${ab(no)}`:'\nTout le monde est inscrit !'}`;
+ const it=M.map(e=>{const a=who(e).filter(x=>x.s==='oui'),w=a.map(x=>x.n),c=cts(e).join(', ')||rsum(e.id)||fct(e).km||dst(e),day=cap(dt(e.d).toLocaleDateString('fr-FR',{weekday:big?'short':'long',day:'numeric',month:big?'short':'long'})),t=twn(e);
+  return big?`*${day}* : ${e.n}${t?`, ${t}`:''}${w.length?` (${w.join(', ')})`:''}`:`*${day} : ${e.n}*\n${[kn(e),t,c].filter(Boolean).join(' · ')}${w.length?`\nInscrits : ${w.join(', ')}`:''}${/engagement|inscription/i.test(e.i||'')?`\n${e.i}`:''}`});
+ /* récap : tous les inscrits de la période, seulement eux */
+ const ids=new Set(M.flatMap(e=>who(e).filter(x=>x.s==='oui').map(x=>x.id))),yes=S.members.filter(m=>ids.has(m.id)),rec=yes.length?`\n\n*Inscrits (${yes.length})* : ${yes.map(m=>nm(m.id)).join(', ')}`:'';
  return `*Courses ${FT==='v'?'vélo ':FT==='p'?'à pied ':''}du ${j(a)} au ${j(b)}*\n\n${it.join(big?'\n':'\n\n')}${rec}\n\nPensez à vous inscrire :\n${location.origin}`};
 const wa=t=>'https://wa.me/?text='+encodeURIComponent(t);
-const shareF=()=>{const t=digest();show(`<h2>Message pour le club</h2><p class="s">Tu peux le modifier avant de l’envoyer.</p><textarea id="sm" rows="13" aria-label="Message">${esc(t)}</textarea><div class="ft"><a class="btn p" id="sw" href="${esc(wa(t))}" target="_blank" rel="noopener noreferrer">Ouvrir WhatsApp</a><button class="btn" data-copy>Copier</button></div>`);$('sm').oninput=()=>$('sw').href=wa($('sm').value)};
+/* le choix Tout / Vélo / À pied réécrit le message */
+let SH={ft:'',pd:3};
+const gen=()=>{const a=FT,b=PD;FT=SH.ft;PD=SH.pd;const t=soon(list()).length?digest():'';FT=a;PD=b;return t};
+const shareF=()=>{const t=gen();show(`<h2>Message pour le club</h2><div class="ch">${[['','Tout'],['v','Vélo'],['p','À pied']].map(([k,l])=>`<button data-sf="${k}" aria-pressed="${SH.ft===k}">${l}</button>`).join('')}</div>${t?`<p class="s">Tu peux le modifier avant de l’envoyer.</p><textarea id="sm" rows="13" aria-label="Message">${esc(t)}</textarea><div class="ft"><a class="btn p" id="sw" href="${esc(wa(t))}" target="_blank" rel="noopener noreferrer">Ouvrir WhatsApp</a><button class="btn" data-copy>Copier</button></div>`:`<p class="no">Aucune course ${SH.ft==='v'?'vélo ':SH.ft==='p'?'à pied ':''}sur cette période.</p>`}`);if(t)$('sm').oninput=()=>$('sw').href=wa($('sm').value)};
 let MO=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)(new Date());
 const goM=k=>{MO=k;draw();const t=$('out').getBoundingClientRect().top+scrollY;if(scrollY>t)scrollTo(0,t)};
 const mname=k=>MS[+k.slice(5)-1]+(k.slice(0,4)!=='2027'?' '+k.slice(0,4):'');
@@ -146,8 +149,9 @@ const back=()=>{L0='in';V='cal';S={me:null};$('dlg').close();history.replaceStat
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const k=b.dataset;
  if(k.v){V=k.v;LY=0;if(PG){history.pushState(null,'',location.pathname);route()}draw();scrollTo(0,0)}
  else if(k.pd!=null){PD=+k.pd;draw()}
- else if(k.wk){FT='';for(const i of['q','zo','ca'])$(i).value='';$('wh').checked=false;PD=+k.wk;if(soon(list()).length)shareF();else toast(`Aucune course dans ${PD>1?`les ${PD} prochaines semaines`:'la semaine qui vient'}.`);PD=0}
- else if('share' in k){if(boss())shareF()}
+ else if(k.wk){FT='';for(const i of['q','zo','ca'])$(i).value='';$('wh').checked=false;SH={ft:'',pd:+k.wk};shareF()}
+ else if('share' in k){if(boss()){SH={ft:FT==='s'?'':FT,pd:PD};shareF()}}
+ else if('sf' in k){SH.ft=k.sf;shareF();$('dlg').querySelector(`[data-sf="${SH.ft}"]`).focus()}
  else if('copy' in k){try{await navigator.clipboard.writeText($('sm').value);toast('Message copié')}catch{$('sm').select();toast('Sélectionné : copie-le avec ton clavier.')}}
  else if(k.tm){TM=k.tm;draw()}
  else if('ft' in k){FT=k.ft;draw()}
