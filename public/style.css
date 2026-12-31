@@ -75,3 +75,9 @@ h2,.pt,.d b,.nx b,.hero h2,.fx b,.bd h3{font-family:var(--ti);font-weight:400;le
 /* petits téléphones */
 @media(max-width:374px){.w{padding-inline:14px}.ch button{padding:0 10px;font-size:14px}.day{grid-template-columns:40px minmax(0,1fr);gap:8px}.tb button{font-size:14px;padding:0 3px}.go{padding-inline:14px}.fx b{font-size:21px}.mp{grid-template-columns:1fr 1fr}.mp a:first-child{grid-column:1/-1}#tabs button{font-size:12px}}
 .d{padding-bottom:10px}
+/* esprit dossard : compte à rebours et capitales */
+.nx{background:var(--navy);color:#fff;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;padding:20px}.nx>span,.nx>b{grid-column:1}.nx b{text-transform:uppercase;margin:6px 0 8px;font-size:30px;line-height:1.1}.nx>span:first-of-type{color:#5fd6ee}.nx strong{grid-column:2;grid-row:1/4;align-self:center;font:400 58px/1 var(--ti);color:var(--cy)}
+.hero h2{text-transform:uppercase;line-height:1.1}.hero{padding-bottom:22px}.jj{position:absolute!important;right:20px;top:calc(78px + env(safe-area-inset-top));font:400 30px/1 var(--ti);background:var(--navy);color:#fff;padding:8px 10px 9px;border-radius:6px}.jj:empty{display:none}.hero .tg{display:block;padding-right:110px;min-height:44px}
+.btn,.pan .log .btn,.go .btn{border-radius:10px}.ch button,#tabs button{border-radius:8px!important}.ck{border-radius:10px}#q,dialog input,dialog select,textarea,.log input,#zo{border-radius:10px}.guest{background:var(--navy)}.pan{border-top:8px solid var(--cy)}.pan .log h2{text-transform:uppercase}header strong span{text-transform:uppercase}
+@media(max-width:374px){.nx strong{font-size:44px}.nx b{font-size:25px}}
+@media(max-width:640px){.nx{padding:16px 18px}.nx strong{grid-row:1;font-size:36px}.nx>span:first-of-type{align-self:center}.nx b,.nx>span:last-child{grid-column:1/-1}.nx b{font-size:27px;margin:8px 0 6px}}
