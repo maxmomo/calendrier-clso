@@ -78,16 +78,18 @@ function draw(){
  if(h)h=`<div class="lh" aria-hidden="true"><span>Date</span><span>Course</span><span>Ville</span><span>Type</span><span>Catégories, distances</span><span>Inscrits</span></div>`+h;
  const Y=[...new Set(S.events.filter(e=>dt(e.f||e.d)>=today()).map(e=>e.d.slice(0,7)))];
  if(one&&h)h=`<div class="mh"><button data-m="${prv||''}"${prv?'':' disabled'} aria-label="${prv?mname(prv):'Mois précédent'}">${ic('pv')}</button><label><select id="mm" aria-label="Choisir un mois">${Y.map(k=>`<option value="${k}"${k===MO?' selected':''}${ks.includes(k)?'':' disabled'}>${mname(k)}</option>`).join('')}</select></label><button data-m="${nxt||''}"${nxt?'':' disabled'} aria-label="${nxt?mname(nxt):'Mois suivant'}">${ic('go')}</button><button class="av" data-pd="3">À venir</button></div>${h}${nxt?`<button class="nm" data-m="${nxt}">${mname(nxt)}${ic('go')}</button>`:''}`;
- else if(up)h=`<div class="mh up"><h2>À venir</h2><button class="av" data-pd="0">Par mois</button><div class="ch">${[1,2,3].map(n=>`<button data-pd="${n}" aria-pressed="${PD===n}">${pl(n,'semaine')}</button>`).join('')}</div>${M.length?'<button class="btn p sh" data-share>Partager sur WhatsApp</button>':''}</div>${h||`<p class="no">Aucune course dans ${PD>1?`les ${PD} prochaines semaines`:'la semaine qui vient'}${FT||$('q').value?' avec ce choix':''}.</p>`}`;
+ else if(up)h=`<div class="mh up"><h2>À venir</h2><button class="av" data-pd="0">Par mois</button><div class="ch">${[1,2,3].map(n=>`<button data-pd="${n}" aria-pressed="${PD===n}">${pl(n,'semaine')}</button>`).join('')}</div>${M.length&&boss()?'<button class="btn p sh" data-share>Partager sur WhatsApp</button>':''}</div>${h||`<p class="no">Aucune course dans ${PD>1?`les ${PD} prochaines semaines`:'la semaine qui vient'}${FT||$('q').value?' avec ce choix':''}.</p>`}`;
  else if(cal&&h)h=`<p class="s rs">${pl(M.length,'résultat')} sur toute l’année</p>`+h;
  const nh=V==='moi'&&h?next():'';$('out').innerHTML=(V==='moi'&&h?'<h1 class="pt">Mes courses</h1>'+nh:'')+h||`<p class="no">${V==='moi'?'Aucune course pour l’instant.<br>Ouvre une course dans le calendrier et choisis « J’y vais ».':'Aucune course trouvée.'}</p>`}
 /* prochaines semaines et résumé à partager */
 let PD=0;
 const soon=L=>{const m=today();m.setDate(m.getDate()+7*PD);return L.filter(e=>dt(e.d)<=m)};
 const digest=()=>{const M=soon(list()),a=today(),b=today();b.setDate(b.getDate()+7*PD);const j=d=>`${d.getDate()===1?'1er':d.getDate()} ${MS[d.getMonth()]}`,big=M.length>12,cap=x=>x[0].toUpperCase()+x.slice(1);
- const it=M.map(e=>{const w=who(e).filter(x=>x.s==='oui').map(x=>x.n),c=cts(e).join(', ')||rsum(e.id)||fct(e).km||dst(e),day=cap(dt(e.d).toLocaleDateString('fr-FR',{weekday:big?'short':'long',day:'numeric',month:big?'short':'long'})),t=twn(e);
-  return big?`*${day}* : ${e.n}${t?`, ${t}`:''}${w.length?` (${w.join(', ')})`:''}`:`*${day} : ${e.n}*\n${[kn(e),t,c].filter(Boolean).join(' · ')}${w.length?`\nInscrits : ${w.join(', ')}`:''}${/engagement|inscription/i.test(e.i||'')?`\n${e.i}`:''}`});
- return `*Courses ${FT==='v'?'vélo ':FT==='p'?'à pied ':''}du ${j(a)} au ${j(b)}*\n\n${it.join(big?'\n':'\n\n')}\n\nPensez à vous inscrire :\n${location.origin}`};
+ const it=M.map(e=>{const a=who(e).filter(x=>x.s==='oui'),w=a.map(x=>x.n),pe=who(e).filter(x=>x.s!=='oui').map(x=>x.n),of=e.t==='s'?[]:a.filter(x=>!x.g).map(x=>x.n),c=cts(e).join(', ')||rsum(e.id)||fct(e).km||dst(e),day=cap(dt(e.d).toLocaleDateString('fr-FR',{weekday:big?'short':'long',day:'numeric',month:big?'short':'long'})),t=twn(e);
+  return big?`*${day}* : ${e.n}${t?`, ${t}`:''}${w.length?` (${w.join(', ')})`:''}`:`*${day} : ${e.n}*\n${[kn(e),t,c].filter(Boolean).join(' · ')}${w.length?`\nInscrits : ${w.join(', ')}`:'\nAucun inscrit'}${pe.length?`\nPeut-être : ${pe.join(', ')}`:''}${of.length?`\nInscription officielle à faire : ${of.join(', ')}`:''}${/engagement|inscription/i.test(e.i||'')?`\n${e.i}`:''}`});
+ /* récap : membres inscrits à au moins une course de la période, et les autres */
+ const ids=new Set(M.flatMap(e=>who(e).filter(x=>x.s==='oui').map(x=>x.id))),ab=l=>l.map(m=>nm(m.id)).join(', '),yes=S.members.filter(m=>ids.has(m.id)),no=S.members.filter(m=>!ids.has(m.id)),rec=`\n\n*Récap*${yes.length?`\nInscrits (${yes.length}) : ${ab(yes)}`:''}${no.length?`\nPas encore inscrits (${no.length}) : ${ab(no)}`:'\nTout le monde est inscrit !'}`;
+ return `*Courses ${FT==='v'?'vélo ':FT==='p'?'à pied ':''}du ${j(a)} au ${j(b)}*\n\n${it.join(big?'\n':'\n\n')}${rec}\n\nPensez à vous inscrire :\n${location.origin}`};
 const wa=t=>'https://wa.me/?text='+encodeURIComponent(t);
 const shareF=()=>{const t=digest();show(`<h2>Message pour le club</h2><p class="s">Tu peux le modifier avant de l’envoyer.</p><textarea id="sm" rows="13" aria-label="Message">${esc(t)}</textarea><div class="ft"><a class="btn p" id="sw" href="${esc(wa(t))}" target="_blank" rel="noopener noreferrer">Ouvrir WhatsApp</a><button class="btn" data-copy>Copier</button></div>`);$('sm').oninput=()=>$('sw').href=wa($('sm').value)};
 let MO=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)(new Date());
@@ -143,7 +145,7 @@ const back=()=>{L0='in';V='cal';S={me:null};$('dlg').close();history.replaceStat
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const k=b.dataset;
  if(k.v){V=k.v;LY=0;if(PG){history.pushState(null,'',location.pathname);route()}draw();scrollTo(0,0)}
  else if(k.pd!=null){PD=+k.pd;draw()}
- else if('share' in k)shareF();
+ else if('share' in k){if(boss())shareF()}
  else if('copy' in k){try{await navigator.clipboard.writeText($('sm').value);toast('Message copié')}catch{$('sm').select();toast('Sélectionné : copie-le avec ton clavier.')}}
  else if(k.tm){TM=k.tm;draw()}
  else if('ft' in k){FT=k.ft;draw()}
