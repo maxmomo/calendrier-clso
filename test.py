@@ -1,0 +1,57 @@
+import subprocess,os,re,tempfile,time,json,urllib.request,urllib.error
+from playwright.sync_api import sync_playwright as P
+import threading,http.server
+CALLS=[]
+class G(http.server.BaseHTTPRequestHandler):
+    def do_GET(s): CALLS.append(s.path);s.send_response(200);s.end_headers();s.wfile.write(b'[{"lat":"45.9049","lon":"6.4236"}]')
+    def log_message(s,*a): pass
+threading.Thread(target=http.server.HTTPServer(('127.0.0.1',8199),G).serve_forever,daemon=True).start()
+d=tempfile.mkdtemp();log=open(d+'/log','w+');U='http://127.0.0.1:8127'
+s=subprocess.Popen(['python3','server.py'],env={**os.environ,'DB_PATH':d+'/t.db','SITE_URL':U,'ADMIN_EMAILS':'chef@club.fr','GEO_URL':'http://127.0.0.1:8199/s'},stdout=log,stderr=log);time.sleep(1)
+def code(e): return re.findall(re.escape(e)+r'\n(\d{6})',open(d+'/log').read())[-1]
+def post(p,b,ck='',o=U):
+    r=urllib.request.Request(U+'/api/'+p,json.dumps(b).encode(),{'Content-Type':'application/json','Origin':o,'Cookie':ck})
+    try: return urllib.request.urlopen(r).status
+    except urllib.error.HTTPError as e: return e.code
+def join(b,e,f,l):
+    c=b.new_context(viewport={'width':390,'height':844},permissions=[]);g=c.new_page();g.on('pageerror',lambda x:print('JSERR',x));g.on('console',lambda m:m.type=='error' and print('CONSOLE',m.text))
+    g.goto(U);g.fill('#em',e);g.click('#fm .p');g.wait_for_selector('#code');g.fill('#code',code(e));g.click('#fc .p');g.fill('#fi',f);g.fill('#la',l);g.click('#fn .p');return g
+try:
+  with P() as p:
+    b=p.chromium.launch();a=join(b,'chef@club.fr','Alex','Admin');a.wait_for_selector('.ev');print('events',a.locator('.ev').count())
+    m=join(b,'julie@x.fr','Julie','Martin');m.wait_for_selector('text=Demande envoyée')
+    ck='s='+m.context.cookies()[0]['value']
+    print('attente/refus',post('answer',{'event':'x','s':'oui'},ck),'anon',post('member',{},''),'origin',post('logout',{},ck,'https://mal.fr'))
+    m.screenshot(path=d+'/1.png')
+    a.reload();a.click('[data-v=adm]');a.screenshot(path=d+'/adm.png');a.click('[data-do=accept]');a.wait_for_selector('text=a maintenant accès')
+    m.click('[data-k=again]');m.wait_for_selector('.ev');m.click('.ev [data-s=oui]');m.wait_for_selector('.ev [aria-pressed=true]')
+    print('membre→admin',post('event',{'n':'x'},ck),post('member',{'id':1,'do':'remove'},ck),'onglet admin',m.locator('[data-v=adm]').count())
+    m.click('.ev .t >> nth=0');m.click('[data-tb=p]');m.check('[data-g]');m.wait_for_selector('.pp >> text=inscription faite');m.click('[data-x]')
+    a.reload();a.wait_for_selector('.g');print('admin voit',a.locator('.g').first.inner_text())
+    a.click('[data-v=adm]');a.click('[data-k=new]');a.fill('#en','Sortie du dimanche');a.fill('#ed','2027-02-14');a.click('#fe .p');a.wait_for_selector('text=Événement enregistré')
+    a.click('[data-v=cal]');a.click('text=Sortie du dimanche');a.click('[data-ed]');a.fill('#el','Thonon');a.click('#fe .p');a.wait_for_selector('text=Sortie club · Thonon')
+    a.click('text=Sortie du dimanche');a.click('[data-ed]');a.click('[data-del]');a.click('#yes');a.wait_for_selector('text=Événement supprimé');print('après suppr.',a.locator('.ev').count())
+    # covoiturage, infos, alertes
+    from PIL import Image;Image.new('RGB',(2400,900),'#3a7').save('/tmp/p.png')
+    m.reload();m.wait_for_selector('#al em');m.click('#al');print('alerte membre :',m.locator('#dlg .bx').first.inner_text().replace(chr(10),' '));m.click('[data-x]')
+    a.click('[data-v=cal]');T='.ev .t >> nth=0';a.click(T);a.click('[data-tb=c]');a.click('[data-ar]');a.fill('#rp','Thonon');a.fill('#rh','07:30');a.fill('#rs','1');a.click('#fr .p');a.wait_for_selector('text=Ta voiture')
+    a.click('[data-tb=i]');a.wait_for_selector('#map iframe');print('carte',a.locator('#map iframe').get_attribute('src'));print('recherches',CALLS);a.click('[data-fa] >> nth=0');a.fill('#fp2','46.3712, 6.4795');a.fill('#fd','850');a.fill('#fh','09:15');a.click('#ff .p');a.wait_for_selector('text=850 m');a.wait_for_selector('text=09h15');a.wait_for_selector('#map iframe[src*="46.3712"]');print('GPS ok, recherches',len(CALLS));a.click('[data-ai]');a.fill('#ix','<i>5 tours</i>');a.set_input_files('#ig','/tmp/p.png');a.click('#fo .p');a.wait_for_selector('#dlg img');a.wait_for_function("document.querySelector('#dlg img').naturalWidth>0");print('image',a.evaluate("document.querySelector('#dlg img').naturalWidth"));a.click('[data-x]')
+    try: urllib.request.urlopen(U+'/api/img/1');print('IMG PUBLIQUE!')
+    except urllib.error.HTTPError as e: print('image sans compte',e.code)
+    print('geo sans compte',urllib.request.urlopen(U+'/api/geo?event=p0115-belier-blanc').read())
+    m.reload();m.click(T);m.click('[data-tb=c]');m.click('[data-j]');m.wait_for_selector('text=Libérer ma place');print('complet',m.locator('#dlg >> text=Complet').count());m.locator('#dlg h2').scroll_into_view_if_needed();m.screenshot(path=d+'/car.png')
+    print('suppr info autrui',post('info-delete',{'id':1},ck));m.click('[data-x]')
+    a.reload();a.click('#al');print('alertes admin :',[x.replace(chr(10),' ') for x in a.locator('#dlg .bx').all_inner_texts()]);a.click('[data-x]')
+    a.click(T);a.click('[data-tb=c]');a.click('[data-lv]');a.wait_for_selector('text=Je cherche une place');a.click('[data-x]')
+    m.reload();m.click(T);m.click('[data-tb=c]');m.click('[data-sk]');m.fill('#sp','Évian');m.click('#fs .p');m.wait_for_selector('text=Cherchent une place : Julie (Évian)');m.click('[data-x]')
+    print('emails',re.findall(r'EMAIL.*? à (.*)\n(.*)',open(d+'/log').read()))
+    a.screenshot(path=d+'/cal.png')
+    a.click('[data-v=mem]');print(a.locator('summary').all_inner_texts());print('largeur',a.evaluate('document.documentElement.scrollWidth'))
+    m.click('#me');m.click('[data-k=kill]');m.click('#yes');m.wait_for_selector('#em');print('compte supprimé, session',post('answer',{'event':'x','s':'oui'},ck))
+    m.screenshot(path=d+'/log.png')
+    print('codes faux',[post('login',{'email':'z@z.fr','code':'1'}) for _ in range(2)],'spam',post('code',{'email':'q@q.fr'}),post('code',{'email':'q@q.fr'}))
+    print('traversée',end=' ')
+    try: urllib.request.urlopen(U+'/../server.py')
+    except urllib.error.HTTPError as e: print(e.code)
+    m.goto(U+'/confidentialite');print('conf',m.locator('h2').inner_text())
+finally: s.terminate();print([x for x in open(d+'/log') if 'Err' in x])

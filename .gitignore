@@ -1,0 +1,5 @@
+# secrets et données : jamais dans git
+*.env
+*.db
+*.db-*
+__pycache__/
