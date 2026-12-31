@@ -15,25 +15,25 @@ def post(p,b,ck='',o=U):
     except urllib.error.HTTPError as e: return e.code
 def join(b,e,f,l):
     c=b.new_context(viewport={'width':390,'height':844},permissions=[]);g=c.new_page();g.on('pageerror',lambda x:print('JSERR',x));g.on('console',lambda m:m.type=='error' and print('CONSOLE',m.text))
-    g.goto(U);g.click('[data-k=up]');g.fill('#fi',f);g.fill('#la',l);g.fill('#em',e);g.fill('#pw','motdepasse1');g.fill('#cc','MAUVAIS');g.click('.p');g.wait_for_selector('text=pas le bon code club');g.fill('#cc',club().lower());g.click('.p');g.wait_for_selector('.ev');return g
+    g.goto(U);g.click('[data-k=up]');g.fill('#fi',f);g.fill('#la',l);g.fill('#em',e);g.fill('#pw','motdepasse1');g.fill('#cc','MAUVAIS');g.click('.p');g.wait_for_selector('text=pas le bon code club');g.fill('#cc',club().lower());g.click('.p');g.wait_for_selector('.ln');return g
 try:
   with P() as p:
-    b=p.chromium.launch();a=join(b,'chef@club.fr','Alex','Admin');a.wait_for_selector('.ev');print('events',a.evaluate('S.events.length'),'mois affiché',a.locator('.mh h2').inner_text(),a.locator('.ev').count())
+    b=p.chromium.launch();a=join(b,'chef@club.fr','Alex','Admin');a.wait_for_selector('.ln');print('events',a.evaluate('S.events.length'),'mois affiché',a.locator('#mm').input_value(),a.locator('.ln').count())
     m=join(b,'julie@x.fr','Julie','Martin');
     ck='s='+m.context.cookies()[0]['value']
     print('anon',post('member',{},''),'origin',post('logout',{},ck,'https://mal.fr'))
     m.screenshot(path=d+'/1.png')
     a.reload();a.click('[data-v=adm]');a.screenshot(path=d+'/adm.png');print('code affiché',a.locator('.cc b').inner_text()==club())
-    m.click('.ev [data-s=oui]');m.wait_for_selector('text=Quel parcours ?');m.click('#dlg [data-rp] >> nth=1');m.wait_for_selector('.ev .pts');print('parcours choisi',m.evaluate('S.answers[0].route'));m.wait_for_selector('.ev [aria-pressed=true]')
+    m.click('.ln >> nth=0');m.click('#pg [data-s=oui]');m.wait_for_selector('text=Quel parcours ?');m.click('#dlg [data-rp] >> nth=1');m.wait_for_selector('.rt.on');print('parcours choisi',m.evaluate('S.answers[0].route'));m.click('[data-bk]');m.wait_for_selector('.ln .toi')
     print('membre→admin',post('event',{'n':'x'},ck),post('member',{'id':1,'do':'remove'},ck),'onglet admin',m.locator('[data-v=adm]').count())
-    m.click('.ev .t >> nth=0');m.click('[data-tb=p]');m.check('[data-g]');m.wait_for_selector('.pp >> text=inscription faite');m.click('[data-bk]')
-    a.reload();a.wait_for_selector('.pts');print('admin voit',a.locator('.pts').first.inner_text().replace(chr(10),' '))
+    m.click('.ln >> nth=0');m.click('[data-tb=p]');m.check('[data-g]');m.wait_for_selector('.pp >> text=inscription faite');m.click('[data-bk]')
+    a.reload();a.wait_for_selector('.li2 b');print('admin voit',a.locator('.li2 b').first.inner_text().replace(chr(10),' '))
     a.click('[data-v=adm]');a.click('[data-k=new]');a.fill('#en','Sortie du dimanche');a.fill('#ed','2027-02-14');a.click('#fe .p');a.wait_for_selector('text=Événement enregistré')
-    a.click('[data-v=cal]');a.click('#ms [data-m="2027-02"]');a.click('.t:has-text("Sortie du dimanche")');a.click('[data-ed]');a.fill('#el','Thonon');a.click('#fe .p');a.wait_for_selector('#pg >> text=Thonon');a.click('[data-ed]');a.click('[data-del]');a.click('#yes');a.wait_for_selector('text=Événement supprimé');a.wait_for_selector('.ev');print('après suppr.',a.evaluate('S.events.length'));a.click('#ms [data-m="2027-01"]')
+    a.click('[data-v=cal]');a.select_option('#mm','2027-02');a.click('.ln:has-text("Sortie du dimanche")');a.click('[data-ed]');a.fill('#el','Thonon');a.click('#fe .p');a.wait_for_selector('#pg >> text=Thonon');a.click('[data-ed]');a.click('[data-del]');a.click('#yes');a.wait_for_selector('text=Événement supprimé');a.wait_for_selector('.ln');print('après suppr.',a.evaluate('S.events.length'));a.select_option('#mm','2027-01')
     # covoiturage, infos, alertes
     from PIL import Image;Image.new('RGB',(2400,900),'#3a7').save('/tmp/p.png')
     
-    a.click('[data-v=cal]');T='.ev .t >> nth=0';a.click(T);a.click('[data-tb=c]');a.click('[data-ar]');a.fill('#rp','Thonon');a.fill('#rh','07:30');a.fill('#rs','1');a.click('#fr .p');a.wait_for_selector('text=Quel parcours ?');a.click('#dlg [data-rp] >> nth=0');a.click('[data-tb=c]');a.wait_for_selector('text=Ta voiture')
+    a.click('[data-v=cal]');T='.ln >> nth=0';a.click(T);a.click('[data-tb=c]');a.click('[data-ar]');a.fill('#rp','Thonon');a.fill('#rh','07:30');a.fill('#rs','1');a.click('#fr .p');a.wait_for_selector('text=Quel parcours ?');a.click('#dlg [data-rp] >> nth=0');a.click('[data-tb=c]');a.wait_for_selector('text=Ta voiture')
     a.click('[data-tb=i]');a.wait_for_selector('#map iframe');print('carte',a.locator('#map iframe').get_attribute('src'));print('recherches',CALLS);a.click('[data-fa] >> nth=0');a.fill('#fp2','46.3712, 6.4795');a.fill('#fd','850');a.fill('#fh','09:15');a.click('#ff .p');a.wait_for_selector('#pg >> text=850 m');a.wait_for_selector('#pg >> text=09h15');a.wait_for_selector('#map iframe[src*="46.3712"]');print('GPS ok, recherches',len(CALLS));a.click('[data-ai]');a.fill('#ix','<i>5 tours</i>');a.set_input_files('#ig','/tmp/p.png');a.click('#fo .p');a.wait_for_selector('#pg img');a.wait_for_function("document.querySelector('#pg img').naturalWidth>0");print('image',a.evaluate("document.querySelector('#pg img').naturalWidth"));a.click('[data-bk]')
     try: urllib.request.urlopen(U+'/api/img/1');print('IMG PUBLIQUE!')
     except urllib.error.HTTPError as e: print('image sans compte',e.code)
@@ -44,14 +44,14 @@ try:
     a.click(T);a.click('[data-tb=c]');a.click('[data-lv]');a.wait_for_selector('text=Je cherche une place');a.click('[data-bk]')
     m.reload();m.click(T);m.click('[data-tb=c]');m.click('[data-sk]');m.fill('#sp','Évian');m.click('#fs .p');m.wait_for_selector('text=Cherchent une place : Julie (Évian)');m.click('[data-bk]')
     a.screenshot(path=d+'/cal.png')
-    a.click('[data-v=cal]');a.fill('#q','portes du soleil');print('recherche',a.locator('.ev').count());a.click(".t:has-text('Les Portes du Soleil')")
+    a.click('[data-v=cal]');a.fill('#q','portes du soleil');print('recherche',a.locator('.ln').count());a.click(".ln:has-text('Les Portes du Soleil')")
     for k,n,dpl in(('107 km','','2300'),('64 km','Petit parcours','')):
         a.click('[data-ra]');a.fill('#zk',k);a.fill('#zn',n);a.fill('#zd',dpl);a.click('#fz .p');a.wait_for_selector('.rt >> text='+(n or k))
     a.click('#pg [data-s=oui]');a.wait_for_selector('text=Quel parcours ?');a.click('#dlg [data-rp] >> nth=1');a.wait_for_selector('.rt.on');print('cyclo :',[x.replace(chr(10),' ') for x in a.locator('.rt').all_inner_texts()]);a.click('[data-tb=p]');a.check('[data-g]');a.wait_for_selector('.pp >> text=inscription faite');print('parcours gardé',a.locator('.pp .s').first.inner_text())
-    print('parcours: autrui',post('route-delete',{'id':1},ck),'sans parcours',post('answer',{'event':'c0613-les-portes-du-soleil','s':'oui'},ck),'mauvais événement',post('answer',{'event':'r0307-chavanoz-souvenir-montoya','s':'oui','route':1},ck));a.click('[data-bk]');a.wait_for_selector('.ev')
-    a.click('[data-v=cal]');a.fill('#q','bonneville');a.click('.t:has-text("Prix de Bonneville")');lien=a.url;a.wait_for_selector('#pg h1');a.go_back();a.wait_for_selector('.ev');a.goto(lien);a.reload();a.wait_for_selector('#pg h1');print('lien direct',a.locator('#pg h1').inner_text());a.click('[data-bk]');a.wait_for_selector('.ev')
-    n12=0;a.click('#ms button >> nth=0');n12=a.locator('.ev').count()
-    while a.locator('.nm').count(): a.click('.nm');n12+=a.locator('.ev').count()
+    print('parcours: autrui',post('route-delete',{'id':1},ck),'sans parcours',post('answer',{'event':'c0613-les-portes-du-soleil','s':'oui'},ck),'mauvais événement',post('answer',{'event':'r0307-chavanoz-souvenir-montoya','s':'oui','route':1},ck));a.click('[data-bk]');a.wait_for_selector('.ln')
+    a.click('[data-v=cal]');a.fill('#q','bonneville');a.click('.ln:has-text("Prix de Bonneville")');lien=a.url;a.wait_for_selector('#pg h1');a.go_back();a.wait_for_selector('.ln');a.goto(lien);a.reload();a.wait_for_selector('#pg h1');print('lien direct',a.locator('#pg h1').inner_text());a.click('[data-bk]');a.wait_for_selector('.ln')
+    n12=0;a.fill('#q','');a.select_option('#mm','2027-01');n12=a.locator('.ln').count()
+    while a.locator('.nm').count(): a.click('.nm');n12+=a.locator('.ln').count()
     print('12 mois parcourus :',n12);a.click('#mf');a.select_option('#ca','Access 3');print('Access 3 :',a.evaluate('list().length'),'courses');a.click('#mf')
     a.click('[data-v=mem]');print('équipes :',[x.replace(chr(10),' ') for x in a.locator('.tm').all_inner_texts()]);a.click('[data-tm=m]');print(a.locator('summary').all_inner_texts());print('largeur',a.evaluate('document.documentElement.scrollWidth'))
     m.click('#me');m.click('[data-k=kill]');m.click('#yes');m.wait_for_selector('#em');print('compte supprimé, session',post('answer',{'event':'x','s':'oui'},ck))

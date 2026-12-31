@@ -42,10 +42,9 @@ const tgs=e=>`<span class="tgs"><i class="ty">${esc(kn(e))}</i>${cts(e).map(x=>`
 const pts=(e,max)=>{const a=who(e).map(x=>x.id===S.me.id?{...x,n:'Toi',me:1}:x).sort((x,y)=>(y.me||0)-(x.me||0)),o=a.filter(x=>x.s==='oui'),p=a.filter(x=>x.s!=='oui'),f=free(e.id),nr=x=>esc(x.n)+(x.rt?` <em class="rq">${esc(x.rt)}</em>`:'');if(!a.length)return'';
  const nm2=o.length>max?`${o.slice(0,max-1).map(nr).join(', ')} et ${o.length-max+1} autres`:o.map(nr).join(', ');
  return `<span class="avs">${(o.length?o:p).slice(0,4).map(x=>x.me?`<i class="i me">${esc(S.me.first[0].toUpperCase())}</i>`:ini(x.n)).join('')}</span><span class="pn">${o.length?`<b>${o.length} participant${o.length>1?'s':''}</b><span>${nm2}</span>`:''}${p.length?`<small>Peut-être : ${p.map(nr).join(', ')}</small>`:''}${f?`<small>${f} place${f>1?'s':''} en voiture</small>`:''}</span>`};
-/* dans la liste : juste les pastilles et les prénoms */
-const mini=e=>{const a=who(e).filter(x=>x.s==='oui').map(x=>x.id===S.me.id?{...x,n:'Toi',me:1}:x).sort((x,y)=>(y.me||0)-(x.me||0));return a.length?`<span class="avs">${a.slice(0,3).map(x=>x.me?`<i class="i me">${esc(S.me.first[0].toUpperCase())}</i>`:ini(x.n)).join('')}</span><b>${names(a)}</b>`:''};
-const row=e=>{const s=mine(e.id)?.s,l=mini(e),g=V==='moi'&&s==='oui'&&e.t!=='s',c=fct(e),dt2=[rsum(e.id)||c.km||dst(e),e.f?'jusqu’au '+sh(e.f):''].filter(Boolean).join(' · ');
- return `<div class="ev k-${kc(e)}${l?' in1':''}"><button class="t" data-o="${esc(e.id)}">${tgs(e)}<b>${esc(e.n)}</b>${twn(e)||dt2?`<span class="s">${esc([twn(e),dt2].filter(Boolean).join(' · '))}</span>`:''}${g?`<span class="g">${mine(e.id).g?'Inscription officielle faite':'Inscription officielle à faire'}</span>`:''}</button>${l?`<button class="pts" data-o="${esc(e.id)}">${l}</button>`:''}<div class="ac"><button class="vo" data-o="${esc(e.id)}" aria-label="Voir la course ${esc(e.n)}">Voir la course${ic('go')}</button>${s==='peut'?`<button class="ck m" data-o="${esc(e.id)}" aria-label="Peut-être, ${esc(e.n)}">Peut-être</button>`:`<button class="ck" data-s="oui" data-e="${esc(e.id)}" aria-pressed="${s==='oui'}" aria-label="J’y vais, ${esc(e.n)}">${s==='oui'?ic('ok'):''}J’y vais</button>`}</div></div>`};
+/* une ligne par course : date, nom, ville, type, catégories ou distances, inscrits. On touche la ligne pour l'ouvrir */
+const inr=e=>{const a=who(e).filter(x=>x.s==='oui'),o=a.filter(x=>x.id!==S.me.id).map(x=>esc(x.n)),m=a.length>o.length||mine(e.id)?.s==='peut';return (m?`<i class="toi">${mine(e.id).s==='peut'?'Toi ?':'Toi'}</i>`:'')+(o.length?`<b>${o.slice(0,2).join(', ')}${o.length>2?` +${o.length-2}`:''}</b>`:'')};
+const row=(e,first)=>{const d=dt(e.d),g=V==='moi'&&mine(e.id)?.s==='oui'&&e.t!=='s';return `<button class="ln k-${kc(e)}${first?' j1':''}" data-o="${esc(e.id)}"><span class="ld">${first?`${JS[d.getDay()]} <b>${d.getDate()}</b>`:`<span class="sr">${sh(e.d)}</span>`}</span><span class="lnm">${esc(e.n)}${g?`<small>${mine(e.id).g?'Inscription officielle faite':'Inscription officielle à faire'}</small>`:''}</span><span class="lv">${esc(twn(e))}</span><span class="lt"><i class="ty">${esc(kn(e))}</i></span><span class="lc"><b class="mty">${esc(kn(e))}</b>${esc(cts(e).join(' · ')||rsum(e.id)||fct(e).km||dst(e))}</span><span class="li2">${inr(e)}</span>${ic('go')}</button>`};
 const jx=e=>{const n=Math.round((dt(e.d)-today())/864e5);return n<0?'':n===0?'Jour J':'J-'+n};
 /* une équipe par course : tous les noms, sans avoir à ouvrir la course */
 const teams=()=>{const L=S.events.filter(e=>dt(e.f||e.d)>=today()&&BY[e.id]);return L.map(e=>{const a=who(e).sort((x,y)=>(y.id===S.me.id)-(x.id===S.me.id)||x.n.localeCompare(y.n)),o=a.filter(x=>x.s==='oui'),p=a.filter(x=>x.s!=='oui'),c=rds(e.id),d=dt(e.d);
@@ -60,12 +59,12 @@ const login=()=>L0==='in'?`<form class="log" id="fl"><h2>Calendrier 2027</h2>${E
  :`<form class="log" id="fu2"><h2>Créer un compte</h2><div class="duo"><div><label for="fi">Prénom</label><input id="fi" autocomplete="given-name" maxlength="40" required></div><div><label for="la">Nom</label><input id="la" autocomplete="family-name" maxlength="40" required></div></div>${EM}${P('pw','Mot de passe, 8 caractères minimum','new-password')}<label for="cc">Code club</label><input id="cc" autocomplete="off" autocapitalize="characters" maxlength="60" required>${ER}<button class="btn p">Créer mon compte</button><button type="button" class="btn" data-k="in">J’ai déjà un compte</button></form>`;
 function draw(){
  const m=S.me,ok=m&&m.ok,cal=ok&&V==='cal';if(V==='adm'&&!boss()){V='cal';return draw()}
- $('me').hidden=!m;$('al').hidden=$('tabs').hidden=!ok;$('f').hidden=$('mo').hidden=!cal;$('nx').hidden=true;$('mc').innerHTML='';document.body.classList.toggle('cal',!!cal);if(m)$('me').textContent=m.first[0].toUpperCase();
+ $('me').hidden=!m;$('al').hidden=$('tabs').hidden=!ok;$('f').hidden=!cal;document.body.classList.toggle('cal',!!cal);if(m)$('me').textContent=m.first[0].toUpperCase();
  document.body.classList.toggle('guest',!ok);if(!ok){PG='';document.body.classList.remove('onpg')}
  if(!ok){$('out').innerHTML=gate(login());return}
  const n=S.alerts.filter(a=>!a.seen).length;$('al').innerHTML=ic('al')+(n?`<em>${n}</em>`:'');$('al').setAttribute('aria-label',n?`Alertes, ${n} nouvelles`:'Alertes');
  $('tabs').innerHTML=[['cal','Calendrier'],['moi','Mes courses'],['mem','Équipes'],...(boss()?[['adm','Admin']]:[])].map(([k,l])=>`<button data-v="${k}" aria-pressed="${V===k}">${ic(k)}${l}</button>`).join('');
- $('chips').innerHTML=[['','Tout'],['v','Vélo'],['p','À pied'],['s','Club']].map(([k,l])=>`<button data-ft="${k}" aria-pressed="${FT===k}">${l}</button>`).join('')+`<button id="mf" aria-expanded="${!$('more').hidden}">Filtres</button>`;
+ $('mf').setAttribute('aria-expanded',!$('more').hidden);$('chips').innerHTML=[['','Tout'],['v','Vélo'],['p','À pied'],['s','Club']].map(([k,l])=>`<button data-ft="${k}" aria-pressed="${FT===k}">${l}</button>`).join('');
  if(V==='mem'){const tg=`<h1 class="pt">Équipes</h1><div class="ch">${[['c','Par course'],['m','Par membre']].map(([k,l])=>`<button data-tm="${k}" aria-pressed="${TM===k}">${l}</button>`).join('')}</div>`;if(TM==='c'){$('out').innerHTML=tg+teams();return}$('out').innerHTML=tg+S.members.map(m=>{const l=S.events.filter(e=>dt(e.f||e.d)>=today()).map(e=>[e,(BY[e.id]||[]).find(a=>a.user===m.id)]).filter(x=>x[1]);return sec('m'+m.id,`<span class="nmx">${ini(m.first+' '+m.last)}${esc(m.first+' '+m.last)}</span>`,l.length?pl(l.length,'course'):'',l.map(([e,a])=>`<button class="li" data-o="${esc(e.id)}"><span>${dt(e.d).getDate()} ${MC[dt(e.d).getMonth()].toLowerCase()}</span>${esc(e.n)}${a.s==='oui'?'':' (peut-être)'}</button>`).join('')||'<p class="s">Rien de prévu pour l’instant.</p>')}).join('');return}
  if(V==='adm'){$('out').innerHTML=`<h1 class="pt">Admin</h1><h2>Code club</h2><p>À donner aux membres pour qu’ils créent leur compte.</p><div class="cc"><b>${esc(S.club)}</b><button class="btn" data-k="club">Changer</button></div>
  <h2>Admins</h2>${S.members.filter(p=>p.role==='bureau').map(p=>`<div class="pp">${ini(p.first+' '+p.last)}<b>${esc(p.first+' '+p.last)}</b>${p.id===S.me.id?'<span class="s">toi</span>':`<button class="mini" data-u="${p.id}" data-do="membre">Retirer</button>`}</div>`).join('')}<div class="ft"><button class="btn p" data-k="adda">Ajouter un admin</button></div>
@@ -75,21 +74,15 @@ function draw(){
  const L=list(),find=!!$('q').value.trim(),one=cal&&!find,ks=[...new Set(L.map(e=>e.d.slice(0,7)))];
  if(one&&!ks.includes(MO))MO=ks.find(k=>k>=MO)||ks[ks.length-1]||'';
  const M=one?L.filter(e=>e.d.startsWith(MO)):L,p=ks.indexOf(MO),prv=ks[p-1],nxt=ks[p+1];let h='',pm='',pd='';
- for(const e of M){const k=e.d.slice(0,7),d=dt(e.d);if(e.d!==pd&&pd)h+='</div></section>';if(k!==pm&&!one)h+=`<h2 class="mt">${mname(k)}</h2>`;pm=k;if(e.d!==pd){h+=`<section class="day${[0,6].includes(d.getDay())?'':' wk'}" id="d-${e.d}"><div class="d">${JS[d.getDay()]}<b>${d.getDate()}</b></div><div>`;pd=e.d}h+=row(e)}
- if(pd)h+='</div></section>';
- if(one&&h)h=`<div class="mh"><button data-m="${prv||''}"${prv?'':' disabled'} aria-label="${prv?mname(prv):'Mois précédent'}">${ic('pv')}</button><h2>${mname(MO)}</h2><span>${pl(M.length,'course')}</span><button data-m="${nxt||''}"${nxt?'':' disabled'} aria-label="${nxt?mname(nxt):'Mois suivant'}">${ic('go')}</button></div>${h}${nxt?`<button class="btn p nm" data-m="${nxt}">${mname(nxt)}${ic('go')}</button>`:''}`;
- else if(cal&&h)h=`<h2 class="mt">${pl(M.length,'résultat')}</h2>`+h;
- const nh=one&&!FT&&$('more').hidden?next():'';$('nx').innerHTML=nh;$('nx').hidden=!nh;
- $('out').innerHTML=(V==='moi'&&h?'<h1 class="pt">Mes courses</h1>':'')+h||`<p class="no">${V==='moi'?'Aucune course pour l’instant.<br>Appuie sur « J’y vais » dans le calendrier.':'Aucune course trouvée.'}</p>`;
- $('mo').hidden=!one||!ks.length;$('mc').innerHTML=one&&MO?grid(M):'';if($('mo').hidden)return;
+ for(const e of M){const k=e.d.slice(0,7);if(k!==pm&&!one)h+=`<h2 class="mt">${mname(k)}</h2>`;pm=k;h+=row(e,e.d!==pd);pd=e.d}
+ if(h)h=`<div class="lh" aria-hidden="true"><span>Date</span><span>Course</span><span>Ville</span><span>Type</span><span>Catégories, distances</span><span>Inscrits</span></div>`+h;
  const Y=[...new Set(S.events.filter(e=>dt(e.f||e.d)>=today()).map(e=>e.d.slice(0,7)))];
- $('ms').innerHTML=Y.map(k=>`<button data-m="${k}"${ks.includes(k)?'':' disabled'}${k===MO?' aria-current="true"':''} aria-label="${mname(k)}">${MC[+k.slice(5)-1]}</button>`).join('');
- $('ds').innerHTML=[...new Set(M.map(e=>e.d))].map(d=>{const c=M.filter(e=>e.d===d);return `<button data-day="${d}" class="${c.some(e=>mine(e.id)?.s==='oui')?'mi':c.some(e=>BY[e.id])?'cl':''}">${JS[dt(d).getDay()]}<b>${dt(d).getDate()}</b></button>`}).join('');
- const b=$('ms').querySelector('[aria-current]');if(b)$('ms').scrollLeft=b.offsetLeft-$('ms').clientWidth/2+b.offsetWidth/2}
+ if(one&&h)h=`<div class="mh"><button data-m="${prv||''}"${prv?'':' disabled'} aria-label="${prv?mname(prv):'Mois précédent'}">${ic('pv')}</button><label><select id="mm" aria-label="Choisir un mois">${Y.map(k=>`<option value="${k}"${k===MO?' selected':''}${ks.includes(k)?'':' disabled'}>${mname(k)}</option>`).join('')}</select></label><button data-m="${nxt||''}"${nxt?'':' disabled'} aria-label="${nxt?mname(nxt):'Mois suivant'}">${ic('go')}</button><span>${pl(M.length,'course')}</span></div>${h}${nxt?`<button class="nm" data-m="${nxt}">${mname(nxt)}${ic('go')}</button>`:''}`;
+ else if(cal&&h)h=`<p class="s rs">${pl(M.length,'résultat')} sur toute l’année</p>`+h;
+ const nh=V==='moi'&&h?next():'';$('out').innerHTML=(V==='moi'&&h?'<h1 class="pt">Mes courses</h1>'+nh:'')+h||`<p class="no">${V==='moi'?'Aucune course pour l’instant.<br>Ouvre une course dans le calendrier et choisis « J’y vais ».':'Aucune course trouvée.'}</p>`}
 let MO=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)(new Date());
+const goM=k=>{MO=k;draw();const t=$('out').getBoundingClientRect().top+scrollY;if(scrollY>t)scrollTo(0,t)};
 const mname=k=>MS[+k.slice(5)-1]+(k.slice(0,4)!=='2027'?' '+k.slice(0,4):'');
-/* mini-calendrier du mois, sur ordinateur */
-const grid=M=>{const y=+MO.slice(0,4),m=+MO.slice(5)-1,n=new Date(y,m+1,0).getDate(),o=(new Date(y,m,1).getDay()+6)%7;return `<div class="gr">${['lu','ma','me','je','ve','sa','di'].map(x=>`<span>${x}</span>`).join('')}${'<i></i>'.repeat(o)}${Array.from({length:n},(_,i)=>{const d=`${MO}-${String(i+1).padStart(2,'0')}`,c=M.filter(e=>e.d===d);return c.length?`<button data-day="${d}" class="${c.some(e=>mine(e.id)?.s==='oui')?'mi':c.some(e=>BY[e.id])?'cl':''}" aria-label="${i+1} ${MS[m]}, ${pl(c.length,'course')}">${i+1}</button>`:`<i>${i+1}</i>`}).join('')}</div><p class="lg2"><b class="mi"></b>Tu y vas<b class="cl"></b>Club inscrit<b></b>Course</p>`};
 document.addEventListener('toggle',ev=>{const k=ev.target.dataset?.sec;if(k)ev.target.open?OP.add(k):OP.delete(k)},true);
 const show=h=>{$('dlg').innerHTML=X+h;if(!$('dlg').open)$('dlg').showModal()};
 /* lieu de départ : précisé par un membre, sinon la commune connue */
@@ -140,8 +133,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(k.tm){TM=k.tm;draw()}
  else if('ft' in k){FT=k.ft;draw()}
  else if(b.id==='mf'){$('more').hidden=!$('more').hidden;if($('more').hidden){$('zo').value=$('ca').value='';$('wh').checked=false}draw()}
- else if(k.m){MO=k.m;draw();const t=$('out').getBoundingClientRect().top+scrollY-$('mo').offsetHeight-8;if(scrollY>t)scrollTo(0,Math.max(0,t))}
- else if(k.day)$('d-'+k.day)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})
+ else if(k.m)goM(k.m)
  else if(k.o)open_(k.o);else if('bk' in k)leave();else if('x' in k)$('dlg').close();else if(b.id==='me')acc();else if(b.id==='al')alerts();
  else if(k.tb||'mp' in k){TB=k.tb||'i';$('pg').querySelector('.cols').dataset.on=TB;$('pg').querySelectorAll('.tb [data-tb]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.tb===TB));if('mp' in k)$('mh').scrollIntoView();else{const y=$('pg').querySelector('.hero').offsetHeight;if(scrollY>y)scrollTo(0,y)}}else if(k.fa)factF(k.fa);
  else if(k.ra)routeF(k.ra);else if(k.re)routeF(k.e,S.routes.find(r=>r.id===+k.re));
@@ -161,8 +153,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(k.k==='out'){try{await api('logout',{});back()}catch(e){toast(e.message)}}
  else if(k.k==='kill'){sure('Supprimer ton compte et toutes tes réponses ?','Supprimer','x',{});$('yes').onclick=async()=>{try{await api('delete',{});back()}catch(e){$('dlg').querySelector('.er').textContent=e.message}}}
  else if(k.s==='oui'&&mine(k.e)?.s!=='oui'&&need(k.e))pickF(k.e);
- else if(k.s){const inD=$('pg').contains(b);if(await act('answer',{event:k.e,s:mine(k.e)?.s===k.s?null:k.s})){if(inD)open_(k.e);(inD?$('pg'):$('out')).querySelector(`[data-s="${k.s}"][data-e="${k.e}"]`)?.focus({preventScroll:true})}}});
-document.addEventListener('change',async ev=>{const g=ev.target.dataset.g;if(g){await act('answer',{event:g,s:'oui',g:ev.target.checked});open_(g)}});
+ else if(k.s){if(await act('answer',{event:k.e,s:mine(k.e)?.s===k.s?null:k.s})){open_(k.e);$('pg').querySelector(`[data-s="${k.s}"][data-e="${k.e}"]`)?.focus({preventScroll:true})}}});
+document.addEventListener('change',async ev=>{if(ev.target.id==='mm')return goM(ev.target.value);const g=ev.target.dataset.g;if(g){await act('answer',{event:g,s:'oui',g:ev.target.checked});open_(g)}});
 document.addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.target,er=f.querySelector('.er'),x=i=>$(i).value.trim();if(busy)return;er.textContent='';
  if(f.id==='fp'){if(await act('name',{first:x('pf'),last:x('pl')},'Enregistré'))$('dlg').close();return}
  const E=f.dataset.e;
