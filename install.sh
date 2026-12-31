@@ -60,12 +60,13 @@ chmod 644 /etc/cron.d/clso
 systemctl daemon-reload; systemctl enable -q clso; systemctl restart clso; sleep 2
 systemctl is-active -q clso || { journalctl -u clso -n 20 --no-pager; exit 1; }
 
-CONF=/etc/nginx/conf.d/clso.conf
+# Chargé en dernier : le site déjà en place reste celui par défaut de nginx
+CONF=/etc/nginx/sites-enabled/zz-clso.conf
+[ -d /etc/nginx/sites-enabled ] || CONF=/etc/nginx/conf.d/zz-clso.conf
 if [ ! -f $CONF ]; then
   cat > $CONF <<EOF
 server {
     listen 80;
-    listen [::]:80;
     server_name $DOM www.$DOM;
     client_max_body_size 2m;
     location / {
