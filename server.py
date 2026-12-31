@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS answers(user INTEGER NOT NULL REFERENCES users(id) ON
   event TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE, s TEXT NOT NULL, g INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user,event));
 CREATE TABLE IF NOT EXISTS infos(id INTEGER PRIMARY KEY, event TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
   user INTEGER REFERENCES users(id) ON DELETE SET NULL, k TEXT NOT NULL, x TEXT NOT NULL, u TEXT, img BLOB, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS routes(id INTEGER PRIMARY KEY, event TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE, name TEXT, km TEXT, dp INTEGER, hour TEXT, u TEXT,
+  user INTEGER REFERENCES users(id) ON DELETE SET NULL);
 CREATE TABLE IF NOT EXISTS facts(event TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE, km TEXT, dp INTEGER, hour TEXT, u TEXT,
   user INTEGER REFERENCES users(id) ON DELETE SET NULL, place TEXT);
 CREATE TABLE IF NOT EXISTS rides(id INTEGER PRIMARY KEY, event TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
@@ -52,6 +54,7 @@ def rows(q, *a): return [dict(r) for r in db.execute(q, a)]
 
 
 if 'pw' not in [r['name'] for r in db.execute('PRAGMA table_info(users)')]: db.execute('ALTER TABLE users ADD COLUMN pw TEXT')
+if 'route' not in [r['name'] for r in db.execute('PRAGMA table_info(answers)')]: db.execute('ALTER TABLE answers ADD COLUMN route INTEGER REFERENCES routes(id) ON DELETE SET NULL')
 # base créée par une version sans carte : on ajoute les colonnes
 if 'place' not in [r['name'] for r in db.execute('PRAGMA table_info(facts)')]: db.execute('ALTER TABLE facts ADD COLUMN place TEXT')
 if 'p' not in [r['name'] for r in db.execute('PRAGMA table_info(events)')]:
@@ -64,6 +67,14 @@ if not one("SELECT 1 FROM meta WHERE k='seed'"):
     for e in json.loads((HERE / 'events.json').read_text('utf-8')):
         db.execute('INSERT INTO events(id,t,d,f,n,l,z,o,i,u,p) VALUES(?,?,?,?,?,?,?,?,?,?,?)', [e.get(c) for c in COLS])
     db.execute("INSERT INTO meta VALUES('seed','1')")
+    db.execute('COMMIT')
+if not one("SELECT 1 FROM meta WHERE k='routes'"):  # « Trail, 8, 10, 14 km » -> trois parcours
+    db.execute('BEGIN')
+    for e in rows("SELECT id,o FROM events WHERE t='p'"):
+        d = (e['o'] or '').split(', ')[1:]
+        if len(d) > 1 and all(re.match(r'^(KV|\d+(,\d+)?( km)?)$', x) for x in d):
+            for x in d: db.execute('INSERT INTO routes(event,name,km) VALUES(?,?,?)', (e['id'], *(('KV', '') if x == 'KV' else ('', x.replace(' km', '') + ' km'))))
+    db.execute("INSERT INTO meta VALUES('routes','1')")
     db.execute('COMMIT')
 SECRET = one("SELECT v FROM meta WHERE k='secret'")['v'].encode()
 
@@ -153,6 +164,7 @@ def state(u):
          'answers': rows('SELECT a.* FROM answers a JOIN users u ON u.id=a.user WHERE u.ok=1'),
          'members': rows('SELECT id,first,last,role' + (',email' if boss else '') + ' FROM users WHERE ok=1 ORDER BY first,last')}
     r['infos'] = rows('SELECT id,event,user,k,x,u,img IS NOT NULL AS img,at FROM infos ORDER BY id')
+    r['routes'] = rows('SELECT * FROM routes')
     r['facts'] = rows('SELECT * FROM facts')
     r['rides'] = rows('SELECT * FROM rides ORDER BY hour,id'); r['pax'] = rows('SELECT * FROM pax'); r['seeks'] = rows('SELECT * FROM seeks')
     r['alerts'] = rows('SELECT id,x,event,at,seen FROM alerts WHERE user=? ORDER BY id DESC LIMIT 40', u['id'])
@@ -188,7 +200,7 @@ def leave_rides(u, e=None):
     db.execute('DELETE FROM seeks WHERE user=?' + (' AND event=?' if e else ''), a)
 
 
-def yes(u, e): db.execute("INSERT INTO answers VALUES(?,?,'oui',0) ON CONFLICT(user,event) DO UPDATE SET s='oui'", (u['id'], e))
+def yes(u, e): db.execute("INSERT INTO answers(user,event,s,g) VALUES(?,?,'oui',0) ON CONFLICT(user,event) DO UPDATE SET s='oui'", (u['id'], e))
 
 
 # ---------- actions ----------
@@ -254,6 +266,30 @@ def a_fact(b, u, h):
     if hour and not re.match(r'^([01]\d|2[0-3]):[0-5]\d$', hour): raise Err(400, 'Heure invalide.')
     if link and not re.match(r'^https?://\S+$', link): raise Err(400, 'Le lien doit commencer par https://')
     db.execute('INSERT OR REPLACE INTO facts(event,km,dp,hour,u,user,place) VALUES(?,?,?,?,?,?,?)', (e['id'], km, dp, hour, link, u['id'], txt(b, 'place', 160)))
+    return state(u)
+
+
+def a_route(b, u, h):
+    e = event(b); limit(f"f{u['id']}", 40, 3600); i = b.get('id')
+    name, km, hour, link, dp = txt(b, 'name', 40), txt(b, 'km', 24), txt(b, 'hour', 5), txt(b, 'u', 300), b.get('dp')
+    if not (name or km): raise Err(400, 'Donne un nom ou une distance.')
+    if dp is not None and (type(dp) is not int or not 0 <= dp <= 20000): raise Err(400, 'Dénivelé invalide.')
+    if hour and not re.match(r'^([01]\d|2[0-3]):[0-5]\d$', hour): raise Err(400, 'Heure invalide.')
+    if link and not re.match(r'^https?://\S+$', link): raise Err(400, 'Le lien doit commencer par https://')
+    if i is not None:
+        if type(i) is not int or not one('SELECT 1 FROM routes WHERE id=? AND event=?', i, e['id']): raise Err(404, 'Ce parcours n’existe plus.')
+        db.execute('UPDATE routes SET name=?,km=?,dp=?,hour=?,u=? WHERE id=?', (name, km, dp, hour, link, i))
+    else:
+        if one('SELECT COUNT(*) c FROM routes WHERE event=?', e['id'])['c'] >= 15: raise Err(400, 'Il y a déjà 15 parcours.')
+        db.execute('INSERT INTO routes(event,name,km,dp,hour,u,user) VALUES(?,?,?,?,?,?,?)', (e['id'], name, km, dp, hour, link, u['id']))
+        for p in coming(e['id'], u['id']): alert(p, f"Nouveau parcours pour {e['n']} : {name or km}", e['id'])
+    return state(u)
+
+
+def a_route_del(b, u, h):
+    i = one('SELECT * FROM routes WHERE id=?', b.get('id') if type(b.get('id')) is int else 0)
+    if i and i['user'] != u['id'] and u['role'] != 'bureau': raise Err(403, 'Seul l’auteur ou un admin peut supprimer ce parcours.')
+    if i: db.execute('DELETE FROM routes WHERE id=?', (i['id'],))
     return state(u)
 
 
@@ -328,7 +364,13 @@ def a_answer(b, u, h):
     if not one('SELECT 1 FROM events WHERE id=?', e): raise Err(404, 'Cet événement n’existe plus.')
     s = b.get('s')
     if s is None: leave_rides(u, e); db.execute('DELETE FROM answers WHERE user=? AND event=?', (u['id'], e))
-    elif s in ('oui', 'peut'): db.execute('INSERT OR REPLACE INTO answers VALUES(?,?,?,?)', (u['id'], e, s, int(s == 'oui' and bool(b.get('g')))))
+    elif s in ('oui', 'peut'):
+        old = one('SELECT * FROM answers WHERE user=? AND event=?', u['id'], e)
+        g = b['g'] if 'g' in b else old and old['g']
+        rt = b['route'] if 'route' in b else old and old['route']
+        if rt is not None and (type(rt) is not int or not one('SELECT 1 FROM routes WHERE id=? AND event=?', rt, e)): raise Err(400, 'Ce parcours n’existe plus.')
+        if s == 'oui' and rt is None and not (old and old['s'] == 'oui') and one('SELECT COUNT(*) c FROM routes WHERE event=?', e)['c'] > 1: raise Err(400, 'Précise ton parcours.')
+        db.execute('INSERT OR REPLACE INTO answers(user,event,s,g,route) VALUES(?,?,?,?,?)', (u['id'], e, s, int(s == 'oui' and bool(g)), rt))
     else: raise Err(400, 'Réponse invalide.')
     return state(u)
 
@@ -403,7 +445,7 @@ def locate(q):
 # chemin : (fonction, niveau) ; 0 public, 1 connecté, 2 validé, 3 bureau
 POST = {'login': (a_login, 0), 'signup': (a_signup, 0), 'password': (a_password, 1), 'club': (a_club, 3), 'logout': (a_logout, 1), 'name': (a_name, 1), 'delete': (a_delete, 1),
         'answer': (a_answer, 2), 'ride': (a_ride, 2), 'join': (a_join, 2), 'seek': (a_seek, 2), 'ride-leave': (a_ride_leave, 2),
-        'info': (a_info, 2), 'info-delete': (a_info_del, 2), 'fact': (a_fact, 2), 'seen': (a_seen, 2), 'event': (a_event, 3), 'event-delete': (a_event_del, 3), 'member': (a_member, 3)}
+        'info': (a_info, 2), 'info-delete': (a_info_del, 2), 'fact': (a_fact, 2), 'route': (a_route, 2), 'route-delete': (a_route_del, 2), 'seen': (a_seen, 2), 'event': (a_event, 3), 'event-delete': (a_event_del, 3), 'member': (a_member, 3)}
 FILES = {'/': 'index.html', '/confidentialite': 'confidentialite.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icon.png': 'icon.png',
          '/font.woff': 'font.woff', '/titres.woff': 'titres.woff', '/manifest.webmanifest': 'manifest.webmanifest'}
 MIME = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8', 'png': 'image/png',
