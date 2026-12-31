@@ -27,7 +27,7 @@ try:
     m.click('.ln >> nth=0');m.click('#pg [data-s=oui]');m.wait_for_selector('text=Quel parcours ?');m.click('#dlg [data-rp] >> nth=1');m.wait_for_selector('.rt.on');print('parcours choisi',m.evaluate('S.answers[0].route'));m.click('[data-bk]');m.wait_for_selector('.ln .toi')
     print('membre→admin',post('event',{'n':'x'},ck),post('member',{'id':1,'do':'remove'},ck),'onglet admin',m.locator('[data-v=adm]').count())
     m.click('.ln >> nth=0');m.click('[data-tb=p]');m.check('[data-g]');m.wait_for_selector('.pp >> text=inscription faite');m.click('[data-bk]')
-    a.reload();a.wait_for_selector('.li2 b');print('admin voit',a.locator('.li2 b').first.inner_text().replace(chr(10),' '))
+    a.reload();a.wait_for_selector('.li2:not(:empty)');print('admin voit',a.locator('.li2:not(:empty)').first.inner_text().replace(chr(10),' '))
     a.click('[data-v=adm]');a.click('[data-k=new]');a.fill('#en','Sortie du dimanche');a.fill('#ed','2027-02-14');a.click('#fe .p');a.wait_for_selector('text=Événement enregistré')
     a.click('[data-v=cal]');a.select_option('#mm','2027-02');a.click('.ln:has-text("Sortie du dimanche")');a.click('[data-ed]');a.fill('#el','Thonon');a.click('#fe .p');a.wait_for_selector('#pg >> text=Thonon');a.click('[data-ed]');a.click('[data-del]');a.click('#yes');a.wait_for_selector('text=Événement supprimé');a.wait_for_selector('.ln');print('après suppr.',a.evaluate('S.events.length'));a.select_option('#mm','2027-01')
     # covoiturage, infos, alertes
