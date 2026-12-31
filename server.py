@@ -365,7 +365,7 @@ POST = {'code': (a_code, 0), 'login': (a_login, 0), 'logout': (a_logout, 1), 'na
         'answer': (a_answer, 2), 'ride': (a_ride, 2), 'join': (a_join, 2), 'seek': (a_seek, 2), 'ride-leave': (a_ride_leave, 2),
         'info': (a_info, 2), 'info-delete': (a_info_del, 2), 'fact': (a_fact, 2), 'seen': (a_seen, 2), 'event': (a_event, 3), 'event-delete': (a_event_del, 3), 'member': (a_member, 3)}
 FILES = {'/': 'index.html', '/confidentialite': 'confidentialite.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icon.png': 'icon.png',
-         '/font.woff': 'font.woff', '/manifest.webmanifest': 'manifest.webmanifest'}
+         '/font.woff': 'font.woff', '/titres.woff': 'titres.woff', '/manifest.webmanifest': 'manifest.webmanifest'}
 MIME = {'html': 'text/html; charset=utf-8', 'js': 'text/javascript; charset=utf-8', 'css': 'text/css; charset=utf-8', 'png': 'image/png',
         'woff': 'font/woff', 'webmanifest': 'application/manifest+json'}
 
