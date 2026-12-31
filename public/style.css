@@ -152,3 +152,5 @@ header{background:var(--navy);color:#fff;border:0!important}#al{color:#fff}#tabs
 .mh button.av{width:auto;margin-left:auto;padding:0 16px;font-weight:700;font-size:15px}.up{flex-wrap:wrap;gap:10px;position:static}.up h2{margin:0;font-size:34px;line-height:1.2;text-transform:uppercase}.up .ch{order:3;margin:0;flex:1}.mh.up .ch button{width:auto;height:auto;display:block;background:none;padding:0 12px;white-space:nowrap}.mh.up .ch [aria-pressed=true]{background:var(--cy)}.mh.up .sh{order:4;width:auto;height:auto;padding:0 18px;background:var(--navy)}.up::after{content:"";order:2;flex:0 0 100%}
 #sm{line-height:1.45;font-size:15px}dialog a.btn{display:grid;place-items:center}
 @media(max-width:759px){.mh.up .ch button{flex:1;padding:0 4px}.mh.up .sh{width:100%}.up .ch{flex:0 0 100%}}
+.wks{min-height:46px;border:1px solid transparent;border-radius:10px;background:var(--pale);padding:0 14px;font-weight:600;font-size:16px}.up .wks{order:3;margin-right:auto}dialog .wks{margin-top:10px}
+@media(max-width:759px){.up .wks{flex:0 0 100%}}
