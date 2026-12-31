@@ -71,15 +71,25 @@ function draw(){
  <h2>Événements</h2><div class="ft"><button class="btn p" data-k="new">Ajouter un événement</button></div>
  <h2>Membres</h2>${S.members.map(p=>sec('a'+p.id,esc(p.first+' '+p.last),p.role==='bureau'?'Admin':'',`<p class="s">${esc(p.email)}</p>${p.id===S.me.id?'':`<div class="ft"><button class="btn" data-u="${p.id}" data-do="${p.role==='bureau'?'membre':'bureau'}">${p.role==='bureau'?'Retirer admin':'Nommer admin'}</button><button class="btn" data-u="${p.id}" data-do="reset">Nouveau mot de passe</button><button class="btn" data-u="${p.id}" data-do="remove">Retirer du club</button></div>`}`)).join('')}`;return}
  /* calendrier : un mois à la fois ; recherche et « Mes courses » : tout à la suite */
- const L=list(),find=!!$('q').value.trim(),one=cal&&!find,ks=[...new Set(L.map(e=>e.d.slice(0,7)))];
+ const L=list(),find=!!$('q').value.trim(),up=cal&&!find&&PD>0,one=cal&&!find&&!up,ks=[...new Set(L.map(e=>e.d.slice(0,7)))];
  if(one&&!ks.includes(MO))MO=ks.find(k=>k>=MO)||ks[ks.length-1]||'';
- const M=one?L.filter(e=>e.d.startsWith(MO)):L,p=ks.indexOf(MO),prv=ks[p-1],nxt=ks[p+1];let h='',pm='';
- for(const e of M){const k=e.d.slice(0,7);if(k!==pm&&!one)h+=`<h2 class="mt">${mname(k)}</h2>`;pm=k;h+=row(e)}
+ const M=up?soon(L):one?L.filter(e=>e.d.startsWith(MO)):L,p=ks.indexOf(MO),prv=ks[p-1],nxt=ks[p+1];let h='',pm='';
+ for(const e of M){const k=e.d.slice(0,7);if(k!==pm&&!one&&!(up&&M[0].d.slice(0,7)===M[M.length-1].d.slice(0,7)))h+=`<h2 class="mt">${mname(k)}</h2>`;pm=k;h+=row(e)}
  if(h)h=`<div class="lh" aria-hidden="true"><span>Date</span><span>Course</span><span>Ville</span><span>Type</span><span>Catégories, distances</span><span>Inscrits</span></div>`+h;
  const Y=[...new Set(S.events.filter(e=>dt(e.f||e.d)>=today()).map(e=>e.d.slice(0,7)))];
- if(one&&h)h=`<div class="mh"><button data-m="${prv||''}"${prv?'':' disabled'} aria-label="${prv?mname(prv):'Mois précédent'}">${ic('pv')}</button><label><select id="mm" aria-label="Choisir un mois">${Y.map(k=>`<option value="${k}"${k===MO?' selected':''}${ks.includes(k)?'':' disabled'}>${mname(k)}</option>`).join('')}</select></label><button data-m="${nxt||''}"${nxt?'':' disabled'} aria-label="${nxt?mname(nxt):'Mois suivant'}">${ic('go')}</button><span>${pl(M.length,'course')}</span></div>${h}${nxt?`<button class="nm" data-m="${nxt}">${mname(nxt)}${ic('go')}</button>`:''}`;
+ if(one&&h)h=`<div class="mh"><button data-m="${prv||''}"${prv?'':' disabled'} aria-label="${prv?mname(prv):'Mois précédent'}">${ic('pv')}</button><label><select id="mm" aria-label="Choisir un mois">${Y.map(k=>`<option value="${k}"${k===MO?' selected':''}${ks.includes(k)?'':' disabled'}>${mname(k)}</option>`).join('')}</select></label><button data-m="${nxt||''}"${nxt?'':' disabled'} aria-label="${nxt?mname(nxt):'Mois suivant'}">${ic('go')}</button><button class="av" data-pd="3">À venir</button></div>${h}${nxt?`<button class="nm" data-m="${nxt}">${mname(nxt)}${ic('go')}</button>`:''}`;
+ else if(up)h=`<div class="mh up"><h2>À venir</h2><button class="av" data-pd="0">Par mois</button><div class="ch">${[1,2,3].map(n=>`<button data-pd="${n}" aria-pressed="${PD===n}">${pl(n,'semaine')}</button>`).join('')}</div>${M.length?'<button class="btn p sh" data-share>Partager sur WhatsApp</button>':''}</div>${h||`<p class="no">Aucune course dans ${PD>1?`les ${PD} prochaines semaines`:'la semaine qui vient'}${FT||$('q').value?' avec ce choix':''}.</p>`}`;
  else if(cal&&h)h=`<p class="s rs">${pl(M.length,'résultat')} sur toute l’année</p>`+h;
  const nh=V==='moi'&&h?next():'';$('out').innerHTML=(V==='moi'&&h?'<h1 class="pt">Mes courses</h1>'+nh:'')+h||`<p class="no">${V==='moi'?'Aucune course pour l’instant.<br>Ouvre une course dans le calendrier et choisis « J’y vais ».':'Aucune course trouvée.'}</p>`}
+/* prochaines semaines et résumé à partager */
+let PD=0;
+const soon=L=>{const m=today();m.setDate(m.getDate()+7*PD);return L.filter(e=>dt(e.d)<=m)};
+const digest=()=>{const M=soon(list()),a=today(),b=today();b.setDate(b.getDate()+7*PD);const j=d=>`${d.getDate()===1?'1er':d.getDate()} ${MS[d.getMonth()]}`,big=M.length>12,cap=x=>x[0].toUpperCase()+x.slice(1);
+ const it=M.map(e=>{const w=who(e).filter(x=>x.s==='oui').map(x=>x.n),c=cts(e).join(', ')||rsum(e.id)||fct(e).km||dst(e),day=cap(dt(e.d).toLocaleDateString('fr-FR',{weekday:big?'short':'long',day:'numeric',month:big?'short':'long'})),t=twn(e);
+  return big?`*${day}* : ${e.n}${t?`, ${t}`:''}${w.length?` (${w.join(', ')})`:''}`:`*${day} : ${e.n}*\n${[kn(e),t,c].filter(Boolean).join(' · ')}${w.length?`\nInscrits : ${w.join(', ')}`:''}${/engagement|inscription/i.test(e.i||'')?`\n${e.i}`:''}`});
+ return `*Courses ${FT==='v'?'vélo ':FT==='p'?'à pied ':''}du ${j(a)} au ${j(b)}*\n\n${it.join(big?'\n':'\n\n')}\n\nPensez à vous inscrire :\n${location.origin}`};
+const wa=t=>'https://wa.me/?text='+encodeURIComponent(t);
+const shareF=()=>{const t=digest();show(`<h2>Message pour le club</h2><p class="s">Tu peux le modifier avant de l’envoyer.</p><textarea id="sm" rows="13" aria-label="Message">${esc(t)}</textarea><div class="ft"><a class="btn p" id="sw" href="${esc(wa(t))}" target="_blank" rel="noopener noreferrer">Ouvrir WhatsApp</a><button class="btn" data-copy>Copier</button></div>`);$('sm').oninput=()=>$('sw').href=wa($('sm').value)};
 let MO=(d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`)(new Date());
 const goM=k=>{MO=k;draw();const t=$('out').getBoundingClientRect().top+scrollY;if(scrollY>t)scrollTo(0,t)};
 const mname=k=>MS[+k.slice(5)-1]+(k.slice(0,4)!=='2027'?' '+k.slice(0,4):'');
@@ -132,6 +142,9 @@ const addaF=()=>{const l=S.members.filter(p=>p.role!=='bureau');show(`<h2>Ajoute
 const back=()=>{L0='in';V='cal';S={me:null};$('dlg').close();history.replaceState(null,'',location.pathname);PG='';document.title='Calendrier CLSO';draw()};
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const k=b.dataset;
  if(k.v){V=k.v;LY=0;if(PG){history.pushState(null,'',location.pathname);route()}draw();scrollTo(0,0)}
+ else if(k.pd!=null){PD=+k.pd;draw()}
+ else if('share' in k)shareF();
+ else if('copy' in k){try{await navigator.clipboard.writeText($('sm').value);toast('Message copié')}catch{$('sm').select();toast('Sélectionné : copie-le avec ton clavier.')}}
  else if(k.tm){TM=k.tm;draw()}
  else if('ft' in k){FT=k.ft;draw()}
  else if(b.id==='mf'){$('more').hidden=!$('more').hidden;if($('more').hidden){$('zo').value=$('ca').value='';$('wh').checked=false}draw()}
