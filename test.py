@@ -71,6 +71,7 @@ try:
     a.reload();a.click('[data-v=adm]');a.click('summary:has-text("Nadia")');a.click('[data-do=reset]');a.click('#yes');a.wait_for_selector('text=Mot de passe provisoire');tmp=a.locator('#dlg .cc b').inner_text();a.click('[data-x]')
     print('provisoire',post('login',{'email':'nadia@x.fr','pw':tmp}),'ancienne session',post('seen',{},nk))
     print('récap :',a.evaluate("(()=>{PD=3;const t=digest();PD=0;return t.split('*Récap*')[1].split('Pensez')[0].trim()})()").replace(chr(10),' | '))
+    a.click('[data-wk="3"]');a.wait_for_selector('#sm');print('depuis Admin :',a.locator('#sm').input_value().split(chr(10))[0]);a.click('[data-x]');a.wait_for_timeout(150);a.screenshot(path='/tmp/adm3.png')
     a.click('[data-k=adda]');a.click('#dlg .pp:has-text("Nadia") [data-do=bureau]');a.click('#yes');a.wait_for_selector('.pp:has-text("Nadia") [data-do=membre]');nk2=n.request.post(U+'/api/login',data={'email':'nadia@x.fr','pw':tmp},headers={'Origin':U}).json()['me']['role'];a.click('.pp:has-text("Nadia") [data-do=membre]');a.click('#yes');a.wait_for_selector('.pp:has-text("Nadia")',state='detached');print('admin ajouté:',nk2,'puis retiré')
     a.click('[data-k=club]');a.fill('#nc','velo2027');a.click('#fk2 .p');a.wait_for_selector('text=Code enregistré');print('nouveau code',club());a.wait_for_timeout(200);a.screenshot(path=d+'/adm2.png')
     print('force brute',[post('login',{'email':'chef@club.fr','pw':'x'*9}) for _ in range(12)])
