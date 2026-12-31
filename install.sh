@@ -24,7 +24,7 @@ PORT=$PORT
 DB_PATH=/var/lib/clso/clso.db
 # Admins permanents, séparés par des virgules
 ADMIN_EMAILS=$ADMIN
-# Envoi des emails. Tant que SMTP_HOST est vide, les codes s'affichent avec : journalctl -u clso
+# Emails d'alerte, facultatifs : rien n'est envoyé tant que SMTP_HOST est vide
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
@@ -41,7 +41,7 @@ After=network-online.target
 [Service]
 User=clso
 EnvironmentFile=/etc/clso.env
-ExecStart=/usr/bin/env python3 /opt/clso/server.py
+ExecStart=/usr/bin/python3 /opt/clso/server.py
 Restart=always
 RestartSec=3
 NoNewPrivileges=yes
@@ -79,4 +79,6 @@ EOF
   if ! nginx -t; then rm $CONF; echo "nginx refuse la configuration : je l'ai retirée, tes autres sites ne sont pas touchés."; exit 1; fi
   systemctl reload nginx
 fi
-echo "Installé. Reste le HTTPS : certbot --nginx -d $DOM"
+ls /etc/letsencrypt/live/$DOM >/dev/null 2>&1 || echo "Reste le HTTPS : certbot --nginx -d $DOM"
+echo "Installé."
+echo "Code club, à donner aux membres : $(cd /tmp && runuser -u clso -- env DB_PATH=/var/lib/clso/clso.db /usr/bin/python3 /opt/clso/server.py code)"

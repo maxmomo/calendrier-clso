@@ -16,7 +16,7 @@ URL = ENV('SITE_URL', 'https://calendrier-clso.fr').rstrip('/')
 PORT = int(ENV('PORT', '8127'))
 ADMINS = {a.strip().lower() for a in ENV('ADMIN_EMAILS', '').split(',') if a.strip()}
 SECURE = URL.startswith('https://')
-CODE_TTL, SESSION_TTL = 600, 365 * 86400
+SESSION_TTL = 365 * 86400
 LOCK = threading.RLock()
 MAIL = re.compile(r'^[^@\s<>,;"]{1,64}@[^@\s<>,;"]+\.[^@\s<>,;"]{2,}$')
 
@@ -26,8 +26,8 @@ db.executescript('''
 PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, first TEXT NOT NULL, last TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'membre', ok INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS codes(email TEXT PRIMARY KEY, hash TEXT NOT NULL, exp INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
+  role TEXT NOT NULL DEFAULT 'membre', ok INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, pw TEXT);
+DROP TABLE IF EXISTS codes;
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, exp INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, t TEXT NOT NULL, d TEXT NOT NULL, f TEXT, n TEXT NOT NULL, l TEXT, z TEXT, o TEXT, i TEXT, u TEXT, p TEXT);
 CREATE TABLE IF NOT EXISTS geo(q TEXT PRIMARY KEY, lat REAL, lon REAL, at INTEGER NOT NULL);
@@ -51,6 +51,7 @@ def one(q, *a): return db.execute(q, a).fetchone()
 def rows(q, *a): return [dict(r) for r in db.execute(q, a)]
 
 
+if 'pw' not in [r['name'] for r in db.execute('PRAGMA table_info(users)')]: db.execute('ALTER TABLE users ADD COLUMN pw TEXT')
 # base créée par une version sans carte : on ajoute les colonnes
 if 'place' not in [r['name'] for r in db.execute('PRAGMA table_info(facts)')]: db.execute('ALTER TABLE facts ADD COLUMN place TEXT')
 if 'p' not in [r['name'] for r in db.execute('PRAGMA table_info(events)')]:
@@ -67,6 +68,18 @@ if not one("SELECT 1 FROM meta WHERE k='seed'"):
 SECRET = one("SELECT v FROM meta WHERE k='secret'")['v'].encode()
 
 
+def rnd(n): return ''.join(secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(n))
+if not one("SELECT 1 FROM meta WHERE k='club'"): db.execute("INSERT INTO meta VALUES('club',?)", ('CLSO-' + rnd(6),))
+def club(): return one("SELECT v FROM meta WHERE k='club'")['v']
+
+
+def scrypt(p, salt): return hashlib.scrypt(p.encode(), salt=salt, n=2**14, r=8, p=1).hex()
+def pw_hash(p): salt = secrets.token_bytes(16); return salt.hex() + ':' + scrypt(p, salt)
+def pw_ok(p, h):
+    salt, want = (h or '00' * 16 + ':').split(':')  # même durée si le compte n'existe pas
+    return hmac.compare_digest(scrypt(p, bytes.fromhex(salt)), want)
+
+
 def digest(s): return hmac.new(SECRET, s.encode(), hashlib.sha256).hexdigest()
 
 
@@ -77,18 +90,30 @@ class Err(Exception):
 HITS = {}
 def limit(key, n, per):
     """n essais au plus par période (secondes)."""
+    if too_many(key, n, per): raise Err(429, 'Trop d’essais. Attends un peu et recommence.')
+    HITS.setdefault(key, []).append(time.time())
+
+
+def too_many(key, n, per):
     now = time.time()
     if len(HITS) > 5000:
-        for k in [k for k, v in HITS.items() if v[-1] < now - 3600]: del HITS[k]
-    h = [t for t in HITS.get(key, []) if t > now - per]
-    if len(h) >= n: raise Err(429, 'Trop d’essais. Attends un peu et recommence.')
-    HITS[key] = h + [now]
+        for k in [k for k, v in HITS.items() if not v or v[-1] < now - 3600]: del HITS[k]
+    HITS[key] = [t for t in HITS.get(key, []) if t > now - per]
+    return len(HITS[key]) >= n
+
+
+def guard(keys):
+    """Bloque après trop d'échecs ; un essai réussi ne compte pas."""
+    for k, n in keys:
+        if too_many(k, n, 900): raise Err(429, 'Trop d’essais. Réessaie dans 15 minutes.')
+def failed(keys, msg):
+    for k, _ in keys: HITS.setdefault(k, []).append(time.time())
+    raise Err(400, msg)
 
 
 def send(to, subject, text):
     host = ENV('SMTP_HOST')
-    if not host:  # sans SMTP, le message sort dans le journal : pratique pour tester
-        print(f'--- EMAIL (SMTP non réglé) à {to}\n{subject}\n{text}\n---', flush=True); return
+    if not host: return  # emails facultatifs : les alertes restent dans l'appli
     m = EmailMessage(); m['From'] = ENV('MAIL_FROM', 'CLSO <calendrier@calendrier-clso.fr>'); m['To'] = to; m['Subject'] = subject
     m.set_content(text)
     def go():
@@ -131,7 +156,7 @@ def state(u):
     r['facts'] = rows('SELECT * FROM facts')
     r['rides'] = rows('SELECT * FROM rides ORDER BY hour,id'); r['pax'] = rows('SELECT * FROM pax'); r['seeks'] = rows('SELECT * FROM seeks')
     r['alerts'] = rows('SELECT id,x,event,at,seen FROM alerts WHERE user=? ORDER BY id DESC LIMIT 40', u['id'])
-    if boss: r['pending'] = rows('SELECT id,first,last,email FROM users WHERE ok=0 ORDER BY created')
+    if boss: r['club'] = club()
     return r
 
 
@@ -242,37 +267,56 @@ def a_seen(b, u, h): db.execute('UPDATE alerts SET seen=1 WHERE user=?', (u['id'
 
 
 
-def a_code(b, u, h):
-    e = mail(b); limit('ip' + h.ip(), 20, 3600); limit('m1' + e, 1, 45); limit('m' + e, 6, 3600)
-    c = f'{secrets.randbelow(10**6):06d}'
-    db.execute('DELETE FROM codes WHERE exp<?', (time.time(),))
-    db.execute('INSERT OR REPLACE INTO codes VALUES(?,?,?,0)', (e, digest(e + c), int(time.time()) + CODE_TTL))
-    send(e, f'{c} : ton code pour le calendrier du club', f'Ton code de connexion est {c}\n\nIl marche pendant 10 minutes. Si tu n’as rien demandé, ignore ce message.\n\n{URL}')
-    return {'sent': True}
+def password(b, k='pw'):
+    p = b.get(k)
+    if not isinstance(p, str) or not 8 <= len(p) <= 200: raise Err(400, 'Le mot de passe doit faire au moins 8 caractères.')
+    return p
 
 
-def a_login(b, u, h):
-    e = mail(b); limit('l' + h.ip(), 60, 3600)
-    c = one('SELECT * FROM codes WHERE email=?', e)
-    if not c or c['exp'] < time.time() or c['tries'] >= 5: raise Err(400, 'Ce code a expiré. Demandes-en un nouveau.')
-    if not hmac.compare_digest(c['hash'], digest(e + re.sub(r'\D', '', txt(b, 'code', 20)))):
-        db.execute('UPDATE codes SET tries=tries+1 WHERE email=?', (e,)); raise Err(400, 'Ce n’est pas le bon code.')
-    v = one('SELECT * FROM users WHERE email=?', e)
-    if not v:
-        f, l = txt(b, 'first', 40), txt(b, 'last', 40)
-        if not f or not l: return {'need': 'name'}
-        adm = e in ADMINS
-        db.execute('INSERT INTO users(email,first,last,role,ok,created) VALUES(?,?,?,?,?,?)', (e, f, l, 'bureau' if adm else 'membre', int(adm), int(time.time())))
-        if not adm:
-            for a in rows("SELECT email FROM users WHERE role='bureau' AND ok=1"):
-                send(a['email'], f'{f} {l} demande à rejoindre le calendrier', f'{f} {l} ({e}) attend ta validation, dans l’onglet Admin :\n\n{URL}')
-    elif e in ADMINS: db.execute("UPDATE users SET role='bureau',ok=1 WHERE id=?", (v['id'],))
-    v = one('SELECT * FROM users WHERE email=?', e)
-    db.execute('DELETE FROM codes WHERE email=?', (e,)); db.execute('DELETE FROM sessions WHERE exp<?', (time.time(),))
+def connect(v, h):
+    db.execute('DELETE FROM sessions WHERE exp<?', (time.time(),))
     t = secrets.token_urlsafe(32)
     db.execute('INSERT INTO sessions VALUES(?,?,?)', (digest(t), v['id'], int(time.time()) + SESSION_TTL))
     h.cookie = (t, SESSION_TTL)
     return state(v)
+
+
+def a_login(b, u, h):
+    e = mail(b); keys = [('l' + h.ip(), 40), ('p' + e, 10)]; guard(keys)
+    v = one('SELECT * FROM users WHERE email=?', e); p = b.get('pw') if isinstance(b.get('pw'), str) else ''
+    if not pw_ok(p[:200], v['pw'] if v else None): failed(keys, 'Email ou mot de passe incorrect.')
+    return connect(v, h)
+
+
+def a_signup(b, u, h):
+    e = mail(b); keys = [('c' + h.ip(), 15)]; guard(keys)
+    f, l, p = txt(b, 'first', 40, True), txt(b, 'last', 40, True), password(b)
+    if not hmac.compare_digest(txt(b, 'club', 60).upper().encode(), club().upper().encode()): failed(keys, 'Ce n’est pas le bon code club.')
+    v = one('SELECT * FROM users WHERE email=?', e)
+    if v and v['pw']: raise Err(409, 'Un compte existe déjà avec cet email. Connecte-toi.')
+    if v: db.execute('UPDATE users SET pw=?,first=?,last=?,ok=1 WHERE id=?', (pw_hash(p), f, l, v['id']))
+    else:
+        db.execute('INSERT INTO users(email,first,last,role,ok,created,pw) VALUES(?,?,?,?,1,?,?)', (e, f, l, 'bureau' if e in ADMINS else 'membre', int(time.time()), pw_hash(p)))
+        for a in rows("SELECT id FROM users WHERE role='bureau' AND email<>?", e): alert(a['id'], f'{f} {l} vient de s’inscrire', None, True)
+    return connect(one('SELECT * FROM users WHERE email=?', e), h)
+
+
+def a_password(b, u, h):
+    keys = [('p' + u['email'], 10)]; guard(keys); p = password(b)
+    if not pw_ok(b['old'][:200] if isinstance(b.get('old'), str) else '', u['pw']): failed(keys, 'L’ancien mot de passe est incorrect.')
+    db.execute('UPDATE users SET pw=? WHERE id=?', (pw_hash(p), u['id']))
+    db.execute('DELETE FROM sessions WHERE user=? AND hash<>?', (u['id'], digest(h.token())))
+    return state(u)
+
+
+def a_club(b, u, h):
+    c = txt(b, 'club', 60, True).upper()
+    if len(c) < 6: raise Err(400, 'Le code doit faire au moins 6 caractères.')
+    db.execute("UPDATE meta SET v=? WHERE k='club'", (c,)); return state(u)
+
+
+def reset(m):
+    t = rnd(10); db.execute('UPDATE users SET pw=? WHERE id=?', (pw_hash(t), m['id'])); db.execute('DELETE FROM sessions WHERE user=?', (m['id'],)); return t
 
 
 def a_logout(b, u, h):
@@ -320,13 +364,9 @@ def a_event_del(b, u, h):
 def a_member(b, u, h):
     m, do = one('SELECT * FROM users WHERE id=?', b.get('id') if isinstance(b.get('id'), int) else 0), b.get('do')
     if not m: raise Err(404, 'Ce membre n’existe plus.')
-    if do != 'accept' and (m['id'] == u['id'] or m['email'] in ADMINS): raise Err(403, 'Ce compte ne peut pas être modifié ici.')
-    if do == 'accept':
-        if not m['ok']:
-            db.execute('UPDATE users SET ok=1 WHERE id=?', (m['id'],))
-            alert(m['id'], 'Ton inscription est validée. Bienvenue !')
-            send(m['email'], 'Tu as accès au calendrier du club', f'Salut {m["first"]},\n\nTon accès est validé. Tu peux dire sur quelles courses tu viens :\n\n{URL}')
-    elif do == 'remove': leave_rides(m); db.execute('DELETE FROM users WHERE id=?', (m['id'],))
+    if (m['id'] == u['id'] or m['email'] in ADMINS): raise Err(403, 'Ce compte ne peut pas être modifié ici.')
+    if do == 'reset': return {**state(u), 'temp': reset(m)}
+    if do == 'remove': leave_rides(m); db.execute('DELETE FROM users WHERE id=?', (m['id'],))
     elif do in ('bureau', 'membre'): db.execute('UPDATE users SET role=? WHERE id=? AND ok=1', (do, m['id']))
     else: raise Err(400, 'Action inconnue.')
     return state(u)
@@ -338,7 +378,7 @@ def a_name(b, u, h):
 
 
 def a_delete(b, u, h):
-    leave_rides(u); db.execute('DELETE FROM codes WHERE email=?', (u['email'],)); db.execute('DELETE FROM users WHERE id=?', (u['id'],)); h.cookie = ('', 0); return {}
+    leave_rides(u); db.execute('DELETE FROM users WHERE id=?', (u['id'],)); h.cookie = ('', 0); return {}
 
 
 GEO = threading.Lock()
@@ -361,7 +401,7 @@ def locate(q):
 
 
 # chemin : (fonction, niveau) ; 0 public, 1 connecté, 2 validé, 3 bureau
-POST = {'code': (a_code, 0), 'login': (a_login, 0), 'logout': (a_logout, 1), 'name': (a_name, 1), 'delete': (a_delete, 1),
+POST = {'login': (a_login, 0), 'signup': (a_signup, 0), 'password': (a_password, 1), 'club': (a_club, 3), 'logout': (a_logout, 1), 'name': (a_name, 1), 'delete': (a_delete, 1),
         'answer': (a_answer, 2), 'ride': (a_ride, 2), 'join': (a_join, 2), 'seek': (a_seek, 2), 'ride-leave': (a_ride_leave, 2),
         'info': (a_info, 2), 'info-delete': (a_info_del, 2), 'fact': (a_fact, 2), 'seen': (a_seen, 2), 'event': (a_event, 3), 'event-delete': (a_event_del, 3), 'member': (a_member, 3)}
 FILES = {'/': 'index.html', '/confidentialite': 'confidentialite.html', '/app.js': 'app.js', '/style.css': 'style.css', '/icon.png': 'icon.png',
@@ -437,7 +477,7 @@ class H(BaseHTTPRequestHandler):
                 if lvl >= 2 and not u['ok'] or lvl == 3 and u['role'] != 'bureau': raise Err(403, 'Tu n’as pas accès à cette action.')
                 db.execute('BEGIN')
                 try: r = fn(b, u, self); db.execute('COMMIT')
-                except Err: db.execute('COMMIT'); raise  # garde le compteur d'essais du code
+                except Err: db.execute('COMMIT'); raise
                 except BaseException: db.execute('ROLLBACK'); raise
             self.out(200, r)
         except Err as e: self.out(e.code, {'error': e.msg})
@@ -447,6 +487,10 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
-    if not ADMINS: print('Attention : ADMIN_EMAILS est vide, personne ne pourra valider les membres.', flush=True)
+    if sys.argv[1:] == ['code']: print(club()); sys.exit()
+    if len(sys.argv) == 3 and sys.argv[1] == 'mdp':  # mot de passe provisoire, depuis le serveur
+        m = one('SELECT * FROM users WHERE email=?', sys.argv[2].strip().lower())
+        print(f'Mot de passe provisoire : {reset(m)}' if m else 'Aucun compte avec cet email.'); sys.exit()
+    if not ADMINS: print('Attention : ADMIN_EMAILS est vide, personne ne sera admin.', flush=True)
     print(f'Calendrier CLSO sur 127.0.0.1:{PORT}', flush=True)
     ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()

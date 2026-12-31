@@ -8,23 +8,23 @@ class G(http.server.BaseHTTPRequestHandler):
 threading.Thread(target=http.server.HTTPServer(('127.0.0.1',8199),G).serve_forever,daemon=True).start()
 d=tempfile.mkdtemp();log=open(d+'/log','w+');U='http://127.0.0.1:8127'
 s=subprocess.Popen(['python3','server.py'],env={**os.environ,'DB_PATH':d+'/t.db','SITE_URL':U,'ADMIN_EMAILS':'chef@club.fr','GEO_URL':'http://127.0.0.1:8199/s'},stdout=log,stderr=log);time.sleep(1)
-def code(e): return re.findall(re.escape(e)+r'\n(\d{6})',open(d+'/log').read())[-1]
+def club(): return subprocess.run(['python3','server.py','code'],env={**os.environ,'DB_PATH':d+'/t.db'},capture_output=True,text=True).stdout.strip()
 def post(p,b,ck='',o=U):
     r=urllib.request.Request(U+'/api/'+p,json.dumps(b).encode(),{'Content-Type':'application/json','Origin':o,'Cookie':ck})
     try: return urllib.request.urlopen(r).status
     except urllib.error.HTTPError as e: return e.code
 def join(b,e,f,l):
     c=b.new_context(viewport={'width':390,'height':844},permissions=[]);g=c.new_page();g.on('pageerror',lambda x:print('JSERR',x));g.on('console',lambda m:m.type=='error' and print('CONSOLE',m.text))
-    g.goto(U);g.fill('#em',e);g.click('#fm .p');g.wait_for_selector('#code');g.fill('#code',code(e));g.click('#fc .p');g.fill('#fi',f);g.fill('#la',l);g.click('#fn .p');return g
+    g.goto(U);g.click('[data-k=up]');g.fill('#fi',f);g.fill('#la',l);g.fill('#em',e);g.fill('#pw','motdepasse1');g.fill('#cc','MAUVAIS');g.click('.p');g.wait_for_selector('text=pas le bon code club');g.fill('#cc',club().lower());g.click('.p');g.wait_for_selector('.ev');return g
 try:
   with P() as p:
     b=p.chromium.launch();a=join(b,'chef@club.fr','Alex','Admin');a.wait_for_selector('.ev');print('events',a.locator('.ev').count())
-    m=join(b,'julie@x.fr','Julie','Martin');m.wait_for_selector('text=Demande envoyée')
+    m=join(b,'julie@x.fr','Julie','Martin');
     ck='s='+m.context.cookies()[0]['value']
-    print('attente/refus',post('answer',{'event':'x','s':'oui'},ck),'anon',post('member',{},''),'origin',post('logout',{},ck,'https://mal.fr'))
+    print('anon',post('member',{},''),'origin',post('logout',{},ck,'https://mal.fr'))
     m.screenshot(path=d+'/1.png')
-    a.reload();a.click('[data-v=adm]');a.screenshot(path=d+'/adm.png');a.click('[data-do=accept]');a.wait_for_selector('text=a maintenant accès')
-    m.click('[data-k=again]');m.wait_for_selector('.ev');m.click('.ev [data-s=oui]');m.wait_for_selector('.ev [aria-pressed=true]')
+    a.reload();a.click('[data-v=adm]');a.screenshot(path=d+'/adm.png');print('code affiché',a.locator('.cc b').inner_text()==club())
+    m.click('.ev [data-s=oui]');m.wait_for_selector('.ev [aria-pressed=true]')
     print('membre→admin',post('event',{'n':'x'},ck),post('member',{'id':1,'do':'remove'},ck),'onglet admin',m.locator('[data-v=adm]').count())
     m.click('.ev .t >> nth=0');m.click('[data-tb=p]');m.check('[data-g]');m.wait_for_selector('.pp >> text=inscription faite');m.click('[data-x]')
     a.reload();a.wait_for_selector('.g');print('admin voit',a.locator('.g').first.inner_text())
@@ -33,7 +33,7 @@ try:
     a.click('text=Sortie du dimanche');a.click('[data-ed]');a.click('[data-del]');a.click('#yes');a.wait_for_selector('text=Événement supprimé');print('après suppr.',a.locator('.ev').count())
     # covoiturage, infos, alertes
     from PIL import Image;Image.new('RGB',(2400,900),'#3a7').save('/tmp/p.png')
-    m.reload();m.wait_for_selector('#al em');m.click('#al');print('alerte membre :',m.locator('#dlg .bx').first.inner_text().replace(chr(10),' '));m.click('[data-x]')
+    
     a.click('[data-v=cal]');T='.ev .t >> nth=0';a.click(T);a.click('[data-tb=c]');a.click('[data-ar]');a.fill('#rp','Thonon');a.fill('#rh','07:30');a.fill('#rs','1');a.click('#fr .p');a.wait_for_selector('text=Ta voiture')
     a.click('[data-tb=i]');a.wait_for_selector('#map iframe');print('carte',a.locator('#map iframe').get_attribute('src'));print('recherches',CALLS);a.click('[data-fa] >> nth=0');a.fill('#fp2','46.3712, 6.4795');a.fill('#fd','850');a.fill('#fh','09:15');a.click('#ff .p');a.wait_for_selector('text=850 m');a.wait_for_selector('text=09h15');a.wait_for_selector('#map iframe[src*="46.3712"]');print('GPS ok, recherches',len(CALLS));a.click('[data-ai]');a.fill('#ix','<i>5 tours</i>');a.set_input_files('#ig','/tmp/p.png');a.click('#fo .p');a.wait_for_selector('#dlg img');a.wait_for_function("document.querySelector('#dlg img').naturalWidth>0");print('image',a.evaluate("document.querySelector('#dlg img').naturalWidth"));a.click('[data-x]')
     try: urllib.request.urlopen(U+'/api/img/1');print('IMG PUBLIQUE!')
@@ -44,12 +44,22 @@ try:
     a.reload();a.click('#al');print('alertes admin :',[x.replace(chr(10),' ') for x in a.locator('#dlg .bx').all_inner_texts()]);a.click('[data-x]')
     a.click(T);a.click('[data-tb=c]');a.click('[data-lv]');a.wait_for_selector('text=Je cherche une place');a.click('[data-x]')
     m.reload();m.click(T);m.click('[data-tb=c]');m.click('[data-sk]');m.fill('#sp','Évian');m.click('#fs .p');m.wait_for_selector('text=Cherchent une place : Julie (Évian)');m.click('[data-x]')
-    print('emails',re.findall(r'EMAIL.*? à (.*)\n(.*)',open(d+'/log').read()))
     a.screenshot(path=d+'/cal.png')
     a.click('[data-v=mem]');print(a.locator('summary').all_inner_texts());print('largeur',a.evaluate('document.documentElement.scrollWidth'))
     m.click('#me');m.click('[data-k=kill]');m.click('#yes');m.wait_for_selector('#em');print('compte supprimé, session',post('answer',{'event':'x','s':'oui'},ck))
     m.screenshot(path=d+'/log.png')
-    print('codes faux',[post('login',{'email':'z@z.fr','code':'1'}) for _ in range(2)],'spam',post('code',{'email':'q@q.fr'}),post('code',{'email':'q@q.fr'}))
+    m.fill('#em','julie@x.fr');m.fill('#pw','motdepasse1');m.click('.p');m.wait_for_selector('text=incorrect')
+    n=join(b,'nadia@x.fr','Nadia','Roux');nk='s='+n.context.cookies()[0]['value']
+    print('double compte',post('signup',{'email':'nadia@x.fr','pw':'autrechose','first':'a','last':'b','club':club()}),'mdp court',post('signup',{'email':'z@x.fr','pw':'court','first':'a','last':'b','club':club()}))
+    print('membre: club',post('club',{'club':'PIRATE1'},nk),'reset',post('member',{'id':1,'do':'reset'},nk))
+    n.click('#me');n.click('[data-k=pass]');n.fill('#po','motdepasse1');n.fill('#pn','nouveaumdp2');n.click('#fw .p');n.wait_for_selector('text=Mot de passe changé')
+    print('login ancien/nouveau',post('login',{'email':'nadia@x.fr','pw':'motdepasse1'}),post('login',{'email':'NADIA@x.fr','pw':'nouveaumdp2'}))
+    a.reload();a.click('[data-v=adm]');a.click('summary:has-text("Nadia")');a.click('[data-do=reset]');a.click('#yes');a.wait_for_selector('text=Mot de passe provisoire');tmp=a.locator('#dlg .cc b').inner_text();a.click('[data-x]')
+    print('provisoire',post('login',{'email':'nadia@x.fr','pw':tmp}),'ancienne session',post('seen',{},nk))
+    a.click('[data-k=club]');a.fill('#nc','velo2027');a.click('#fk2 .p');a.wait_for_selector('text=Code enregistré');print('nouveau code',club());a.wait_for_timeout(200);a.screenshot(path=d+'/adm2.png')
+    print('force brute',[post('login',{'email':'chef@club.fr','pw':'x'*9}) for _ in range(12)])
+    print('CLI',subprocess.run(['python3','server.py','mdp','chef@club.fr'],env={**os.environ,'DB_PATH':d+'/t.db'},capture_output=True,text=True).stdout.strip()[:26])
+    import shutil;shutil.copy(d+'/adm2.png','/tmp/adm2.png')
     print('traversée',end=' ')
     try: urllib.request.urlopen(U+'/../server.py')
     except urllib.error.HTTPError as e: print(e.code)
